@@ -94,8 +94,6 @@ function updateTeamColors({
 
 function replaceTeam(config, info, deps) {
     const { combined_dict, abreviations_dict, edit_colors_dict, change_css_variables } = deps;
-    document.querySelector(config.buttonSelector).querySelector("button span").textContent = names_configs[info];
-    document.querySelector(config.buttonSelector).querySelector("button").dataset.value = info;
     combined_dict[config.teamId] = pretty_names[info];
     abreviations_dict[config.teamId] = abreviations_for_replacements[info];
     const command = new Command("updateCombinedDict", { teamID: config.teamId, newName: pretty_names[info] });

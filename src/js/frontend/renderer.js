@@ -31,7 +31,7 @@ import {
 } from './stats';
 import {
     resetH2H, hideComp, colors_dict, load_drivers_h2h, sprintsListeners, racePaceListener, qualiPaceListener, manage_h2h_bars, load_labels_initialize_graphs,
-    reload_h2h_graphs, init_colors_dict, edit_colors_dict, setMidGrid, setMaxRaces, setRelativeGrid
+    reload_h2h_graphs, init_colors_dict, edit_colors_dict, onColorsDictInit, setMidGrid, setMaxRaces, setRelativeGrid
 } from './head2head';
 import { place_news, updateNewsYearsButton } from './news.js';
 import { load_regulations, gather_regulations_data } from './regulations.js';
@@ -42,6 +42,11 @@ import { Command } from "../backend/command.js";
 import { saveAs } from "file-saver";
 import members from "../../data/members.json"
 import { createTeamReplacers, logos_configs, pretty_names } from "./teamReplacements.js";
+import {
+    EDITOR_TEAMS, CUSTOM_STYLE, initTeamCustomization, clearCustomTeamStyles, applyCustomTeamStyle,
+    reapplyCustomColorsDict, logoStorageKey, getCustomTeamLogo, currentTeamColors, toHexColor
+} from "./teamCustomization.js";
+import { initTeamEditor, loadTeamEditor, collectTeamEditor } from "./teamEditor.js";
 
 import bootstrap from "bootstrap/dist/js/bootstrap.bundle.min.js";
 import { getRecentHandles, saveHandleToRecents, removeRecentHandle } from './recentsManager.js';
@@ -80,7 +85,6 @@ const seasonModsDiv = document.getElementById("season_mods")
 const newsDiv = document.getElementById("news")
 
 const patchNotesBody = document.getElementById("patchNotesBody")
-const selectImageButton = document.getElementById('selectImage');
 const patreonLoginButton = document.getElementById('patreonLoginButton');
 const patreonLogoutButton = document.getElementById('patreonLogoutButton');
 const patreonToolLoginButton = document.getElementById('patreonToolLoginButton');
@@ -121,7 +125,6 @@ const updateInfo = document.querySelector(".update-info")
 const turningPointsFrequencyConfig = document.getElementById("turningPointsFrequencyConfig");
 const turningPointsFrequencySlider = document.getElementById("turningPointsFrequencySlider");
 const turningPointsFrequencyLabel = document.getElementById("turningPointsFrequencyLabel");
-const forceEditorMinimapColorsToggle = document.getElementById("forceEditorMinimapColorsToggle");
 
 function updateTurningPointsFrequencyUI() {
     if (!turningPointsFrequencySlider || !turningPointsFrequencyLabel) return;
@@ -137,7 +140,6 @@ function updateTurningPointsFrequencyUI() {
     turningPointsFrequencyLabel.className = `option-state ${directionClass}`;
 }
 
-const fileInput = document.getElementById('fileInput');
 const saveFileInput = document.getElementById('saveFileInput');
 const noNotifications = ["Custom Engines fetched", "Cars fetched", "Part values fetched", "Parts stats fetched", "Team expertise fetched", "Team next season expertise fetched", "Expertise updated", "Next season expertise updated", "24 Year", "Game Year", "Performance fetched", "Season performance fetched", "Config", "ERROR", "Montecarlo fetched", "TeamData Fetched", "Progress", "JIC", "Calendar fetched", "Contract fetched", "Staff Fetched", "Engines fetched", "Results fetched", "Year fetched", "Numbers fetched", "H2H fetched", "DriversH2H fetched", "H2HDriver fetched", "Retirement fetched", "Prediction Fetched", "Events to Predict Fetched", "Events to Predict Modal Fetched", "Junior grid fetched"]
 
@@ -166,6 +168,7 @@ let difcultyCustom = "default"
 
 export let game_version = 2023;
 export let custom_team = false;
+let customTeamColors = { primary: "#ffffff", secondary: "#000000" };
 export let nightlyBlock = false;
 let latestSaveYear = null;
 let firstShow = false;
@@ -177,7 +180,6 @@ let isSaveSelected = 0;
 let scriptSelected = 0;
 let divBlocking = 1;
 let saveName;
-let tempImageData = null;
 let lastVisibleIndex = 0;
 let viewerLoaded = false;
 
@@ -1479,7 +1481,6 @@ function manage_game_year(info) {
         })
         document.querySelector(".only-mentality").classList.add("d-none")
     }
-    replace_modal_teams(game_version)
 }
 
 // The footer shows the game the save is from. F1 Manager 2022 saves use the 2023 setup
@@ -1515,7 +1516,6 @@ function manage_custom_team(nameColor) {
         document.getElementById("customTeamDropdown").classList.remove("d-none")
         document.getElementById("customTeamComparison").classList.remove("d-none")
         document.getElementById("customTeamContract").classList.remove("d-none")
-        document.getElementById("customizeTeam").classList.remove("d-none")
         document.querySelectorAll(".ct-replace").forEach(function (elem) {
             elem.textContent = nameColor[1].toUpperCase()
         })
@@ -1534,7 +1534,6 @@ function manage_custom_team(nameColor) {
         document.getElementById("customTeamDropdown").classList.add("d-none")
         document.getElementById("customTeamComparison").classList.add("d-none")
         document.getElementById("customTeamContract").classList.add("d-none")
-        document.getElementById("customizeTeam").classList.add("d-none")
         document.querySelectorAll(".custom-car-performance").forEach(function (elem) {
             elem.classList.add("d-none")
         })
@@ -1554,30 +1553,9 @@ function replace_custom_team_color(primary, secondary) {
     root.style.setProperty('--custom-team-secondary-transparent', secondary + "30");
     edit_colors_dict("320", primary)
     edit_colors_dict("321", secondary)
-    document.getElementById("primarySelector").value = primary
-    document.getElementById("secondarySelector").value = secondary
-    document.getElementById("primaryReader").value = primary.toUpperCase()
-    document.getElementById("secondaryReader").value = secondary.toUpperCase()
+    customTeamColors = { primary, secondary }
 }
 
-
-selectImageButton.addEventListener('click', () => {
-    fileInput.click();
-});
-
-
-
-// Función para manejar la selección de archivo
-fileInput.addEventListener('change', (event) => {
-    let file = event.target.files[0];
-    const reader = new FileReader();
-    reader.onload = function () {
-        tempImageData = reader.result;
-
-        document.querySelector(".logo-preview").src = reader.result;
-    };
-    reader.readAsDataURL(file);
-});
 
 export function replace_custom_team_logo(path) {
     //if not image selected, return
@@ -1585,7 +1563,7 @@ export function replace_custom_team_logo(path) {
         return;
     }
     // Si el string base64 no tiene el prefijo, se lo agregamos.
-    if (!path.startsWith("data:image/")) {
+    if (!path.startsWith("data:image/") && !path.startsWith("../")) {
         // Ajusta el tipo de imagen ("png", "jpeg", etc.) según corresponda.
         path = "data:image/png;base64," + path;
     }
@@ -1594,7 +1572,6 @@ export function replace_custom_team_logo(path) {
     document.querySelectorAll(".custom-replace").forEach(function (elem) {
         elem.src = path;
     });
-    document.querySelector(".logo-preview").src = path;
 }
 
 
@@ -1749,15 +1726,26 @@ function manage_config(info, year_config = false) {
     manage_config_content(info, year_config)
 }
 
+// Applies the teams' looks: presets (Alpine -> Andretti, ...) and custom styles from the team editor.
+// info = { teams: { key: preset | "custom" }, teamStyles: { id: { name, primary, secondary } } }
 function replace_all_teams(info) {
-    let teams = info["teams"]
-    const alphatauri = teams["alphatauri"]
-    const alpine = teams["alpine"]
-    const alfa = teams["alfa"]
-    const redbull = teams["redbull"] || "redbull"
-    const aston = teams["aston"] || "aston"
-    const williams = teams["williams"] || "williams"
-    const haas = teams["haas"] || "haas"
+    const teams = info["teams"] || {}
+    const teamStyles = info["teamStyles"] || {}
+    const styleOf = (key, fallback) => {
+        const value = teams[key] || fallback
+        return value === CUSTOM_STYLE ? fallback : value
+    }
+
+    // Custom styles sit on top of the base preset, so undo them before the presets run again
+    clearCustomTeamStyles()
+
+    const alphatauri = styleOf("alphatauri", "alphatauri")
+    const alpine = styleOf("alpine", "alpine")
+    const alfa = styleOf("alfa", "alfa")
+    const redbull = styleOf("redbull", "redbull")
+    const aston = styleOf("aston", "aston")
+    const williams = styleOf("williams", "williams")
+    const haas = styleOf("haas", "haas")
 
     alphaTauriReplace(alphatauri)
     alpineReplace(alpine)
@@ -1766,16 +1754,42 @@ function replace_all_teams(info) {
     alfaReplace(alfa)
     redbullReplace(redbull)
     astonReplace(aston)
-    update_logo("alpine", logos_configs[alpine], alpine)
-    update_logo("williams", logos_configs[williams], williams)
-    update_logo("haas", logos_configs[haas], haas)
-    update_logo("alfa", logos_configs[alfa], alfa)
-    update_logo("alphatauri", logos_configs[alphatauri], alphatauri)
-    update_logo("redbull", logos_configs[redbull], redbull)
-    update_logo("aston", logos_configs[aston], aston)
+
+    for (const team of EDITOR_TEAMS) {
+        if (teams[team.key] !== CUSTOM_STYLE) continue
+        const style = teamStyles[team.id] || {}
+        const logo = saveName ? localStorage.getItem(logoStorageKey(saveName, team.id)) : null
+        applyCustomTeamStyle(team.id, { ...style, logo })
+    }
+
+    const logoOf = (id, preset) => getCustomTeamLogo(id) || logos_configs[preset]
+    update_logo("alpine", logoOf(5, alpine), alpine)
+    update_logo("williams", logoOf(6, williams), williams)
+    update_logo("haas", logoOf(7, haas), haas)
+    update_logo("alfa", logoOf(9, alfa), alfa)
+    update_logo("alphatauri", logoOf(8, alphatauri), alphatauri)
+    update_logo("redbull", logoOf(3, redbull), redbull)
+    update_logo("aston", logoOf(10, aston), aston)
 
     // Notify other screens (e.g. transfers lineups circle) that team names/logos changed.
     document.dispatchEvent(new CustomEvent("teamsReplaced", { detail: { teams } }));
+}
+
+function loadTeamEditorFromConfig(info) {
+    let customTeam = null
+    if (custom_team) {
+        customTeam = {
+            name: combined_dict[32] || "Custom Team",
+            primary: customTeamColors.primary,
+            secondary: customTeamColors.secondary,
+            logo: localStorage.getItem(`${saveName}_image`) || null,
+        }
+    }
+    loadTeamEditor(info, {
+        saveName,
+        minimapSupported: game_version === 2024 && !document.body.classList.contains("game-22"),
+        customTeam,
+    })
 }
 
 function manage_config_content(info, year_config = false) {
@@ -1818,9 +1832,7 @@ function manage_config_content(info, year_config = false) {
         update_mentality_span(info["frozenMentality"])
         update_refurbish_span(info["refurbish"])
         update_development_span(info["freezeDevelopment"])
-        if (forceEditorMinimapColorsToggle) {
-            forceEditorMinimapColorsToggle.checked = parseInt(info["forceEditorMinimapColors"] || 0, 10) === 1;
-        }
+        loadTeamEditorFromConfig(info)
 
         if (turningPointsFrequencySlider) {
             let presetIndex = info?.turningPointsFrequencyPreset;
@@ -1938,50 +1950,17 @@ const { alphaTauriReplace, alpineReplace, williamsReplace, haasReplace, alfaRepl
     change_css_variables
 });
 
-function replace_modal_teams(version) {
-    if (version === 2024) {
-        document.getElementById("alphaModalLogo").src = logos_configs["visarb"]
-        document.getElementById("alphaModalLogo").className = "visarblogo non-changable"
-        document.getElementById("alphaModalName").textContent = pretty_names["visarb"]
-        document.getElementById("alfaModalLogo").src = logos_configs["stake"]
-        document.getElementById("alfaModalName").textContent = pretty_names["stake"]
-    }
-    else if (version === 2023) {
-        document.getElementById("alphaModalLogo").src = logos_configs["alphatauri"]
-        document.getElementById("alphaModalLogo").className = "alphataurilogo non-changable"
-        document.getElementById("alphaModalName").textContent = pretty_names["alphatauri"]
-        document.getElementById("alfaModalLogo").src = logos_configs["alfa"]
-        document.getElementById("alfaModalName").textContent = pretty_names["alfa"]
-    }
-}
-
-//select all team-change-button
-document.querySelectorAll(".team-change-button").forEach(function (elem) {
-    elem.querySelectorAll("a").forEach(function (a) {
-        a.addEventListener("click", function () {
-            elem.querySelector("button span").textContent = a.textContent
-            elem.querySelector("button").dataset.value = a.dataset.value
-        })
-    })
-})
+initTeamCustomization({ edit_colors_dict });
+initTeamEditor();
+onColorsDictInit(reapplyCustomColorsDict);
 
 export function applyConfigFromEditorUI(overrides = {}) {
-    let alphatauri = document.querySelector("#alphaTauriReplaceButton").querySelector("button").dataset.value
-    let alpine = document.querySelector("#alpineReplaceButton").querySelector("button").dataset.value
-    let williams = document.querySelector("#williamsReplaceButton").querySelector("button").dataset.value
-    let haas = document.querySelector("#haasReplaceButton").querySelector("button").dataset.value
-    let alfa = document.querySelector("#alfaReplaceButton").querySelector("button").dataset.value
-    let redbull = document.querySelector("#redbullReplaceButton").querySelector("button").dataset.value
-    let aston = document.querySelector("#astonReplaceButton").querySelector("button").dataset.value
-
+    const teamEditor = collectTeamEditor()
+    const teams = { ...teamEditor.teams }
     if (overrides && typeof overrides === "object") {
-        if (typeof overrides.alphatauri === "string") alphatauri = overrides.alphatauri;
-        if (typeof overrides.alpine === "string") alpine = overrides.alpine;
-        if (typeof overrides.williams === "string") williams = overrides.williams;
-        if (typeof overrides.haas === "string") haas = overrides.haas;
-        if (typeof overrides.alfa === "string") alfa = overrides.alfa;
-        if (typeof overrides.redbull === "string") redbull = overrides.redbull;
-        if (typeof overrides.aston === "string") aston = overrides.aston;
+        for (const team of EDITOR_TEAMS) {
+            if (typeof overrides[team.key] === "string") teams[team.key] = overrides[team.key];
+        }
     }
 
     let mentalityFrozen = 0;
@@ -1996,10 +1975,6 @@ export function applyConfigFromEditorUI(overrides = {}) {
     if (document.getElementById("freezeDevelopmentToggle").checked) {
         freezeDevelopment = 1;
     }
-    let forceEditorMinimapColors = 0;
-    if (forceEditorMinimapColorsToggle && forceEditorMinimapColorsToggle.checked) {
-        forceEditorMinimapColors = 1;
-    }
     let difficulty = 0;
     let disabledList = {}
     let triggerList = {}
@@ -2009,17 +1984,11 @@ export function applyConfigFromEditorUI(overrides = {}) {
         triggerList[id] = elem.dataset.value
     })
     let data = {
-        alphatauri: alphatauri,
-        alpine: alpine,
-        williams: williams,
-        haas: haas,
-        alfa: alfa,
-        redbull: redbull,
-        aston: aston,
+        ...teams,
+        teamStyles: teamEditor.teamStyles,
         frozenMentality: mentalityFrozen,
         refurbish: refurbish,
         freezeDevelopment: freezeDevelopment,
-        forceEditorMinimapColors: forceEditorMinimapColors,
         disabled: disabledList,
         triggerList: triggerList,
         playerTeam: playerTeam
@@ -2029,27 +1998,45 @@ export function applyConfigFromEditorUI(overrides = {}) {
     data.turningPointsFrequencyPreset = tpPresetIndex;
 
     changeTheme()
-    if (custom_team) {
-        data["primaryColor"] = document.getElementById("primarySelector").value
-        data["secondaryColor"] = document.getElementById("secondarySelector").value
+    if (custom_team && teamEditor.customTeam) {
+        data["primaryColor"] = toHexColor(teamEditor.customTeam.primary)
+        data["secondaryColor"] = toHexColor(teamEditor.customTeam.secondary, "#000000")
         replace_custom_team_color(data["primaryColor"], data["secondaryColor"])
     }
     reload_performance_graph()
     reload_h2h_graphs()
 
     if (isSaveSelected === 1) {
+        // Logos are kept in the browser (they are too big for the save)
+        for (const team of EDITOR_TEAMS) {
+            const logo = teamEditor.logos[team.id]
+            if (logo) localStorage.setItem(logoStorageKey(saveName, team.id), logo)
+            else localStorage.removeItem(logoStorageKey(saveName, team.id))
+        }
+        if (custom_team && teamEditor.customTeam) {
+            const logo = teamEditor.customTeam.logo || "../assets/images/logos/placeholder.png"
+            if (teamEditor.customTeam.logo) localStorage.setItem(`${saveName}_image`, teamEditor.customTeam.logo)
+            else localStorage.removeItem(`${saveName}_image`)
+            replace_custom_team_logo(logo)
+        }
+
+        replace_all_teams({ teams, teamStyles: teamEditor.teamStyles })
+
+        // The minimap colour is the one the editor shows now (preset or custom)
+        if (teamEditor.minimapSupported) {
+            data.minimap = teamEditor.minimap
+            data.minimapColors = {}
+            for (const team of EDITOR_TEAMS) {
+                if (teamEditor.minimap[team.id] === 1) {
+                    data.minimapColors[team.id] = currentTeamColors(team.id).primary
+                }
+            }
+        }
         const command = new Command("configUpdate", data);
         command.execute();
-        let info = { teams: { alphatauri: alphatauri, alpine: alpine, williams: williams, haas: haas, alfa: alfa, redbull: redbull, aston: aston } }
-        replace_all_teams(info)
         reloadTables()
         reload_performance_graph()
         reload_h2h_graphs()
-        if (tempImageData) {
-            localStorage.setItem(`${saveName}_image`, tempImageData);
-        }
-
-        replace_custom_team_logo(document.querySelector(".logo-preview").src)
 
         if (!configCopy || typeof configCopy !== "object") {
             configCopy = {};
@@ -2057,17 +2044,12 @@ export function applyConfigFromEditorUI(overrides = {}) {
         if (!configCopy.teams || typeof configCopy.teams !== "object") {
             configCopy.teams = {};
         }
-        configCopy.teams.alphatauri = alphatauri;
-        configCopy.teams.alpine = alpine;
-        configCopy.teams.williams = williams;
-        configCopy.teams.haas = haas;
-        configCopy.teams.alfa = alfa;
-        configCopy.teams.redbull = redbull;
-        configCopy.teams.aston = aston;
+        Object.assign(configCopy.teams, teams);
+        configCopy.teamStyles = teamEditor.teamStyles;
+        if (data.minimap) configCopy.minimap = data.minimap;
         configCopy.frozenMentality = mentalityFrozen;
         configCopy.refurbish = refurbish;
         configCopy.freezeDevelopment = freezeDevelopment;
-        configCopy.forceEditorMinimapColors = forceEditorMinimapColors;
         configCopy.triggerList = triggerList;
         configCopy.turningPointsFrequencyPreset = tpPresetIndex;
         if (data.primaryColor) {

@@ -3974,130 +3974,80 @@ export function updateTeamsSuppliedByEngine(engineId, stats) {
 
 }
 
+const EDITOR_TEAM_KEYS = ['ferrari', 'mclaren', 'redbull', 'mercedes', 'alpine', 'williams', 'haas', 'alphatauri', 'alfa', 'aston'];
+const EDITOR_TEAM_IDS = { ferrari: 1, mclaren: 2, redbull: 3, mercedes: 4, alpine: 5, williams: 6, haas: 7, alphatauri: 8, alfa: 9, aston: 10 };
+
+function setConfigValue(key, value) {
+  queryDB(`INSERT OR REPLACE INTO Custom_Save_Config (key, value) VALUES (?, ?)`, [key, value], 'run');
+}
+
+function getConfigValue(key) {
+  return queryDB(`SELECT value FROM Custom_Save_Config WHERE key = ?`, [key], 'singleValue');
+}
+
+// Whether the minimap of a team was painted by the editor. Before per-team settings existed,
+// the Audi preset always painted Alfa Romeo's (team 9) minimap colour.
+function minimapOverridden(teamId) {
+  const stored = getConfigValue(`minimap_${teamId}`);
+  if (stored !== null && stored !== undefined) return parseInt(stored, 10) === 1;
+  return teamId === 9 && getConfigValue('alfa') === 'audi';
+}
+
+// The in-game minimap colour of a team (F1 Manager 24 only: older games have no Teams_Colours).
+// Only touched when the user turns the override on, or off after having it on, so the colours
+// a mod put in the save are left alone otherwise.
+function updateMinimapColors(minimap, minimapColors) {
+  if (getGlobals().yearIteration !== "24" || !minimap) return;
+  for (const teamId of Object.values(EDITOR_TEAM_IDS)) {
+    const wanted = Number(minimap[teamId]) === 1;
+    const was = minimapOverridden(teamId);
+    const hex = minimapColors?.[teamId];
+    if (wanted && hex) {
+      queryDB(`UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`, [hexToDbArgb(hex), teamId], 'run');
+    } else if (!wanted && was) {
+      queryDB(`UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`, [defaultColors[teamId], teamId], 'run');
+    }
+    setConfigValue(`minimap_${teamId}`, wanted ? 1 : 0);
+  }
+}
+
 export function updateCustomConfig(data) {
-  const alfaRomeo = data.alfa;
-  const alphaTauri = data.alphatauri;
-  const alpine = data.alpine;
-  const williams = data.williams;
-  const haas = data.haas;
-  const redbull = data.redbull;
-  const aston = data.aston;
+  const playerTeam = data.playerTeam;
   const primaryColor = data.primaryColor;
   const secondaryColor = data.secondaryColor;
-  const difficulty = data.difficulty
-  const playerTeam = data.playerTeam
   const turningPointsFrequencyPreset = data.turningPointsFrequencyPreset;
-  const forceEditorMinimapColors = data.forceEditorMinimapColors;
 
-  const replacableTeamsDict = { 9: 'alfa', 8: 'alphatauri', 5: 'alpine', 7: 'haas', 3: 'redbull', 10: 'aston', 6: 'williams', }
+  // Minimap first: it compares with the stored settings (including the old 'alfa' value)
+  updateMinimapColors(data.minimap, data.minimapColors);
 
-  const teamValues = {
-    alfa: alfaRomeo,
-    alphatauri: alphaTauri,
-    alpine: alpine,
-    williams: williams,
-    haas: haas,
-    redbull: redbull,
-    aston: aston,
-  };
+  for (const key of EDITOR_TEAM_KEYS) {
+    if (typeof data[key] === 'string' && data[key]) {
+      setConfigValue(key, data[key]);
+    }
+  }
 
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('alfa', ?)
-  `, [alfaRomeo], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('alphatauri', ?)
-  `, [alphaTauri], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('alpine', ?)
-  `, [alpine], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('williams', ?)
-  `, [williams], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('haas', ?)
-  `, [haas], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('redbull', ?)
-  `, [redbull], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('aston', ?)
-  `, [aston], 'run');
+  // Custom names and colours (logos stay in the browser: they are too big for the save)
+  const teamStyles = data.teamStyles || {};
+  for (const teamId of Object.values(EDITOR_TEAM_IDS)) {
+    const style = teamStyles[teamId];
+    if (style && typeof style === 'object') {
+      setConfigValue(`teamStyle_${teamId}`, JSON.stringify({
+        name: String(style.name || '').slice(0, 40),
+        primary: String(style.primary || ''),
+        secondary: String(style.secondary || ''),
+      }));
+    }
+  }
 
   if (primaryColor) {
-    queryDB(`
-      INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-      VALUES ('primaryColor', ?)
-    `, [primaryColor], 'run');
+    setConfigValue('primaryColor', primaryColor);
   }
 
   if (secondaryColor) {
-    queryDB(`
-      INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-      VALUES ('secondaryColor', ?)
-    `, [secondaryColor], 'run');
+    setConfigValue('secondaryColor', secondaryColor);
   }
 
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('turningPointsFrequencyPreset', ?)
-  `, [turningPointsFrequencyPreset], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('forceEditorMinimapColors', ?)
-  `, [String(forceEditorMinimapColors)], 'run');
-
-
-  // for (let teamId in replacableTeamsDict) {
-  //   const teamKey = replacableTeamsDict[teamId]; 
-
-  //   const hexValue = teamValues[teamKey]; 
-  //   const color = forceEditorMinimapColors
-  //     ? hexToArgb(hexValue)
-  //     : defaultColors[teamId];
-
-
-
-  //   queryDB(
-  //     `UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`,
-  //     [color, teamId],
-  //     'run'
-  //   );
-  // }
-
-  if (alfaRomeo === "audi") {
-    let color = customColors["audi"];
-    color = hexToDbArgb(color);
-    const teamId = 9;
-    queryDB(
-      `UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`,
-      [color, teamId],
-      'run'
-    );
-  }
-  else {
-    const teamId = 9;
-    let color = defaultColors[teamId];
-    queryDB(
-      `UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`,
-      [color, teamId],
-      'run'
-    );
-  }
-
+  setConfigValue('turningPointsFrequencyPreset', turningPointsFrequencyPreset);
 
   //delete the difficulty key from Custom_Save_Config every time
   queryDB(`DELETE FROM Custom_Save_Config WHERE key = 'difficulty'`, [], 'run');
@@ -4142,6 +4092,8 @@ export function fetchCustomConfig() {
   const rows = queryDB(`SELECT key, value FROM Custom_Save_Config`, [], 'allRows') || [];
   const config = {
     teams: {},
+    teamStyles: {},
+    minimap: {},
     primaryColor: null,
     secondaryColor: null,
     playerNationality: null,
@@ -4154,8 +4106,16 @@ export function fetchCustomConfig() {
   rows.forEach(row => {
     const key = row[0];
     const value = row[1];
-    if (key === 'alphatauri' || key === 'alpine' || key === 'williams' || key === 'haas' || key === 'alfa' || key === 'redbull' || key === 'aston') {
+    if (EDITOR_TEAM_KEYS.includes(key)) {
       config.teams[key] = value;
+    } else if (/^teamStyle_\d+$/.test(key)) {
+      try {
+        config.teamStyles[Number(key.split('_')[1])] = JSON.parse(value);
+      } catch {
+        // ignore a broken entry
+      }
+    } else if (/^minimap_\d+$/.test(key)) {
+      config.minimap[Number(key.split('_')[1])] = parseInt(value, 10) === 1 ? 1 : 0;
     } else if (key === 'primaryColor') {
       config.primaryColor = value;
     } else if (key === 'secondaryColor') {
@@ -4207,6 +4167,10 @@ export function fetchCustomConfig() {
 
   if (!config.teams.aston) {
     config.teams.aston = 'aston';
+  }
+
+  if (config.minimap[9] === undefined && config.teams.alfa === 'audi') {
+    config.minimap[9] = 1;
   }
 
   return config;

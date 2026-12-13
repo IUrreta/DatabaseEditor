@@ -20966,3 +20966,114 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 .junior-driver .custom-icon i {
   color: var(--text-general);
 }
+
+/* ---- Team editor (Settings > Editor) ---- */
+.team-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.team-editor-pickers,
+.team-editor-custom {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+}
+
+.team-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.team-editor-dropdown {
+  min-width: 230px;
+}
+
+.team-editor-dropdown:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.team-editor-dropdown:disabled .redesigned-chevron {
+  display: none;
+}
+
+.team-editor-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-editor-menu {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.team-editor-menu .team-editor-option {
+  padding: 4px 10px !important;
+}
+
+.team-editor-logo-box {
+  width: 32px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.team-editor-logo-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.team-editor-name {
+  background-color: transparent;
+  border: none;
+  border-bottom: 2px solid var(--toast-background);
+  color: var(--text-general);
+  font-family: "Formula1Bold";
+  padding: 2px 0;
+  max-width: 260px;
+}
+
+.team-editor-name:focus-visible {
+  outline: none;
+  border-bottom-color: var(--new-primary);
+}
+
+.team-editor-name:disabled {
+  color: var(--dark-text);
+  border-bottom-color: transparent;
+}
+
+.team-editor-logo-preview {
+  object-fit: contain;
+  padding: 2px;
+}
+
+.team-editor-custom .color-selector .color-reader {
+  width: 100px;
+}
+
+/* A logo the user uploaded, put where a team's logo was (keeps the original's box size) */
+.team-custom-logo {
+  -webkit-mask: none !important;
+  mask: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  background: none !important;
+  content: normal !important;
+  filter: none !important;
+  object-fit: contain;
+}
+
+.team-custom-table-logo {
+  object-fit: contain;
+  padding: 2px;
+}

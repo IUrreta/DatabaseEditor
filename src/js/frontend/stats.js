@@ -1,4 +1,5 @@
 import { inverted_countries_abreviations } from "../backend/scriptUtils/countries";
+import { getCustomTeamLogo } from "./teamCustomization.js";
 import { Command } from "../backend/command.js";
 import bootstrap from "bootstrap/dist/js/bootstrap.bundle.min.js";
 import { team_dict, mentalityModifiers, teamOrder, mentality_dict, combined_dict, logos_disc } from "./config";
@@ -1525,7 +1526,7 @@ function load_stats(div) {
         logoImg?.classList.add("d-none");
         logoMasked?.classList.add("d-none");
     }
-    else if (teamId === 2) {
+    else if (teamId === 2 && !getCustomTeamLogo(teamId)) {
         logoImg.classList.add("d-none");
         logoMasked.classList.remove("d-none");
     }
@@ -2424,7 +2425,7 @@ function updateComparisonUI() {
         clonedLogoImg?.classList.add("d-none");
         clonedLogoMasked?.classList.add("d-none");
     }
-    else if (driver2TeamId === 2) {
+    else if (driver2TeamId === 2 && !getCustomTeamLogo(driver2TeamId)) {
         clonedLogoImg.classList.add("d-none");
         clonedLogoMasked.classList.remove("d-none");
     }

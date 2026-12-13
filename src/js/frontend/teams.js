@@ -1,4 +1,5 @@
 import { team_dict, logos_disc } from "./config";
+import { getCustomTeamLogo } from "./teamCustomization.js";
 import { Command } from "../backend/command.js";
 import { manage_stat_bar } from "./stats";
 import { attachHold, custom_team } from "./renderer.js";
@@ -44,8 +45,9 @@ function fillTeamHero(teamName) {
     const logoImg = document.querySelector("#teamHeroLogo");
     const logoMasked = document.querySelector("#teamHeroLogoMask");
     // McLaren's logo is a masked svg colored with the team color, like in Attributes
-    logoMasked.classList.toggle("d-none", teamCod !== "2");
-    logoImg.classList.toggle("d-none", teamCod === "2");
+    const masked = teamCod === "2" && !getCustomTeamLogo(teamCod);
+    logoMasked.classList.toggle("d-none", !masked);
+    logoImg.classList.toggle("d-none", masked);
     logoImg.src = logos_disc[teamCod];
 }
 

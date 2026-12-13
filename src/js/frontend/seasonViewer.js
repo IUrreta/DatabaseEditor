@@ -1,4 +1,5 @@
 import { races_names, names_full, team_dict, codes_dict, countries_data, combined_dict, logos_disc, races_map, driversTableLogosDict, f1_teams, f2_teams, f3_teams } from "./config";
+import { getCustomTeamLogo, hasCustomTeamStyle } from "./teamCustomization.js";
 import { resetH2H, queueAutoCompareDrivers } from './head2head';
 import { game_version, custom_team, manageSaveButton, new_update_notifications, updateFront } from "./renderer";
 import { insert_space, manageColor, setCurrentSeason, format_name } from "./transfers";
@@ -780,6 +781,18 @@ function new_color_drivers_table() {
 function manage_teams_table_logos() {
     let logos = document.querySelectorAll(".teams-table-logo-inner")
     logos.forEach(function (logo) {
+        const customLogo = getCustomTeamLogo(logo.dataset.teamid);
+        if (customLogo) {
+            if (logo.tagName !== "IMG") {
+                const newElem = document.createElement("img");
+                newElem.dataset.teamid = logo.dataset.teamid;
+                logo.replaceWith(newElem);
+                logo = newElem;
+            }
+            logo.className = "teams-table-logo-inner team-custom-logo team-custom-table-logo";
+            logo.src = customLogo;
+            return;
+        }
         if (logo.dataset.teamid === "1") {
             logo.className = "teams-table-logo-inner ferrari-team-table-logo"
         }
@@ -959,6 +972,10 @@ function manage_teams_table_logos() {
 function manage_teams_table_names() {
     let names = document.querySelectorAll(".teams-table-team")
     names.forEach(function (name) {
+        if (hasCustomTeamStyle(name.dataset.teamid)) {
+            name.firstChild.innerText = String(combined_dict[name.dataset.teamid] || "").toUpperCase()
+            return
+        }
         if (name.dataset.teamid === "5") {
             if (alpineReplace === "alpine") {
                 name.firstChild.innerText = "ALPINE"
@@ -1769,6 +1786,14 @@ function new_addTeam(teamRaceMap, name, pos, id, lastPositionChange = 0) {
 
 
 function buildF1DriverLogoElement(teamId) {
+    const customLogo = getCustomTeamLogo(teamId);
+    if (customLogo) {
+        const img = document.createElement("img");
+        img.className = "drivers-table-logo team-custom-logo team-custom-table-logo";
+        img.dataset.teamid = teamId;
+        img.src = customLogo;
+        return img;
+    }
     let logo = document.createElement("img");
     logo.classList = "drivers-table-logo";
     logo.dataset.teamid = teamId;
