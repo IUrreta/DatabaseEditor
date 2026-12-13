@@ -288,33 +288,47 @@ let desktopLoginPoll = null;
  * Desktop app: the login happens in the system browser. The app makes up a one-time `state`,
  * the site stores the session under it once Patreon answers, and the app picks it up here.
  */
-function startDesktopPatreonLogin() {
+async function startDesktopPatreonLogin() {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
     const state = "desktop_" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
-    openExternal(`${apiOrigin()}/api/auth/patreon/login?state=${state}`);
+    try {
+        await openExternal(`${apiOrigin()}/api/auth/patreon/login?state=${state}`);
+    } catch {
+        new_update_notifications("Could not open Patreon. Check your default browser and try again.", "warning");
+        return;
+    }
     new_update_notifications("Finish logging in with Patreon in your browser", "success");
 
     clearInterval(desktopLoginPoll);
     const startedAt = Date.now();
-    desktopLoginPoll = setInterval(async () => {
+    const poll = setInterval(async () => {
         if (Date.now() - startedAt > 10 * 60 * 1000) {
-            clearInterval(desktopLoginPoll);
+            clearInterval(poll);
+            desktopLoginPoll = null;
+            new_update_notifications("Patreon login timed out. Please try again.", "warning");
             return;
         }
         try {
             const res = await apiFetch(`/api/auth/desktop/poll?state=${state}`);
             if (!res.ok) return;
             const data = await res.json();
-            if (data.pending || !data.token) return;
-            clearInterval(desktopLoginPoll);
+            if (poll !== desktopLoginPoll || data.pending || !data.token) return;
+            clearInterval(poll);
+            desktopLoginPoll = null;
             setAuthToken(data.token);
+            document.dispatchEvent(new Event("dbeditor:patreon-login"));
             const tier = await getUserTier();
             updatePatreonUI(tier);
+            if (!tier.isLoggedIn) {
+                new_update_notifications("Could not verify your Patreon session. Please try again.", "warning");
+                return;
+            }
             new_update_notifications(`Welcome ${tier.user?.fullName || ""}! Tier: ${tier.tier}`, "success");
         } catch {
             // offline for a moment: keep trying until the timeout
         }
     }, 2000);
+    desktopLoginPoll = poll;
 }
 
 if (patreonLoginButton) {

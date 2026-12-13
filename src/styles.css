@@ -20771,58 +20771,39 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   background-color: color-mix(in srgb, var(--new-primary) 15%, transparent);
 }
 
-.desktop-live-badge {
-  position: fixed;
-  left: 16px;
-  bottom: 16px;
-  z-index: 2000;
-  display: flex;
+.desktop-app .footer .socials {
+  max-width: calc(50% - 85px);
   align-items: center;
-  gap: 8px;
-  max-width: 420px;
-  padding: 6px 12px;
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--text-general);
-  background-color: color-mix(in srgb, var(--elements) 90%, transparent);
-  border: 1px solid color-mix(in srgb, var(--text-muted) 30%, transparent);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-  cursor: pointer;
-  white-space: nowrap;
+}
+
+.desktop-save-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 10px;
+  padding: 0 10px;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--separator);
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: color .15s;
+}
+
+.desktop-save-link span:last-child {
   overflow: hidden;
   text-overflow: ellipsis;
-  user-select: none;
+  white-space: nowrap;
 }
 
-.desktop-live-dot {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--positive-general, #3ecf8e);
-  animation: desktop-live-pulse 2s ease-in-out infinite;
+.desktop-save-link[data-state="game"],
+.desktop-save-link[data-state="warning"] {
+  color: var(--rate-warning-color);
 }
 
-.desktop-live-badge[data-state="game"] .desktop-live-dot {
-  background-color: #f5a623;
-}
-
-.desktop-live-badge[data-state="warning"] {
-  border-color: #f5a623;
-}
-
-.desktop-live-badge[data-state="warning"] .desktop-live-dot {
-  background-color: #f5a623;
-  animation: none;
-}
-
-.desktop-live-badge[data-state="busy"] .desktop-live-dot {
-  background-color: var(--new-primary);
-}
-
-@keyframes desktop-live-pulse {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.35; }
+.desktop-save-link:is(:hover, :focus-visible, :disabled) {
+  color: var(--new-primary);
 }
 
 /* ---- Transfers: F2 / F3 grid ---- */

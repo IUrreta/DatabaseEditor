@@ -5,12 +5,13 @@
 import { invoke } from "@tauri-apps/api/core";
 import { check } from "@tauri-apps/plugin-updater";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow, UserAttentionType } from "@tauri-apps/api/window";
 import { open as openDialog, ask } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import { processSaveFile, reloadSaveFile } from "../frontend/dragFile.js";
 import { new_update_notifications } from "../frontend/renderer.js";
 import {
-    registerSaveExporter, registerExternalOpener, getCurrentSaveSource, isSaveDirty
+    registerSaveExporter, getCurrentSaveSource, isSaveDirty
 } from "../platform/index.js";
 
 const CUSTOM_FOLDERS_KEY = "desktop.customSaveFolders";
@@ -30,8 +31,8 @@ export async function initDesktop() {
     document.body.classList.add("desktop-app");
     adaptLandingTexts();
     interceptExternalLinks();
-    registerExternalOpener((url) => openUrl(url));
     registerSaveExporter(writeSaveInPlace);
+    document.addEventListener("dbeditor:patreon-login", returnToEditor);
     createBadge();
 
     await refreshFolders();
@@ -45,6 +46,19 @@ export async function initDesktop() {
     checkForUpdates();
     window.addEventListener("online", checkForUpdates);
     setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
+}
+
+async function returnToEditor() {
+  const editor = getCurrentWindow();
+  try {
+    if (await editor.isMinimized()) await editor.unminimize();
+    await editor.setFocus();
+    if (await editor.isFocused()) return;
+  } catch (error) {
+    console.warn("[Desktop] Could not focus the editor:", error);
+  }
+  // Windows can keep the browser in front even when setFocus succeeds.
+  await editor.requestUserAttention(UserAttentionType.Informational).catch(console.warn);
 }
 
 // ---------------------------------------------------------------- landing page
@@ -64,7 +78,9 @@ function interceptExternalLinks() {
         try { url = new URL(link.href, window.location.href); } catch { return; }
         if (!/^https?:$/.test(url.protocol) || url.origin === window.location.origin) return;
         event.preventDefault();
-        openUrl(url.href);
+        openUrl(url.href).catch(() => {
+            new_update_notifications("Could not open the link. Check your default browser.", "warning");
+        });
     }, true);
 }
 
@@ -315,8 +331,9 @@ async function pollGameRunning() {
 // ---------------------------------------------------------------- status badge
 
 function createBadge() {
-    badge = document.createElement("div");
-    badge.className = "desktop-live-badge d-none";
+    badge = document.createElement("button");
+    badge.type = "button";
+    badge.className = "desktop-save-link d-none";
     badge.addEventListener("click", async () => {
         if (pendingReload) {
             const discard = await ask("The game saved a newer version of this career. Reload it and discard your unsaved edits?", {
@@ -333,7 +350,7 @@ function createBadge() {
         }
         window.location.reload();
     });
-    document.body.appendChild(badge);
+    document.querySelector(".footer .socials").appendChild(badge);
 }
 
 function updateBadge() {
@@ -345,24 +362,30 @@ function updateBadge() {
     }
     const name = source.path.split(/[\\/]/).pop();
     let state = "live";
-    let text = `Following ${name}`;
-    let title = "Changes made by the game appear here automatically. Click to go back to your saves.";
+    let text = name;
+    let icon = "bi-folder2-open";
+    let title = `${name} refreshes when the game saves. Click to go back to your saves.`;
     if (reloading) {
         state = "busy";
+        icon = "bi-arrow-repeat";
         text = `Updating ${name}…`;
+        title = "Reloading the save from disk";
     } else if (pendingReload) {
         state = "warning";
-        text = "Updated in game · click to reload";
+        icon = "bi-arrow-clockwise";
+        text = "Reload game save";
         title = "The game saved this career again. Click to reload it (your unsaved edits will be lost).";
     } else if (gameRunning) {
         state = "game";
-        text = `Game running · following ${name}`;
+        icon = "bi-controller";
+        text = `Game running · ${name}`;
         title = "F1 Manager is open: browse freely, but close the game before saving edits or it will overwrite them.";
     }
     badge.dataset.state = state;
     badge.title = title;
-    badge.innerHTML = '<span class="desktop-live-dot"></span>';
-    badge.appendChild(document.createTextNode(text));
+    badge.disabled = reloading;
+    badge.innerHTML = `<span class="bi ${icon}" aria-hidden="true"></span><span></span>`;
+    badge.lastElementChild.textContent = text;
     badge.classList.remove("d-none");
 }
 

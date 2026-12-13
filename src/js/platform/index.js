@@ -6,7 +6,6 @@ import { saveAs } from "file-saver";
 export const isDesktop = typeof IS_DESKTOP !== "undefined" && IS_DESKTOP;
 
 let saveExporter = null;
-let externalOpener = null;
 let currentSaveSource = null;
 let saveDirty = false;
 
@@ -51,11 +50,10 @@ export function isSaveDirty() {
     return saveDirty;
 }
 
-export function registerExternalOpener(fn) {
-    externalOpener = fn;
-}
-
-export function openExternal(url) {
-    if (externalOpener) return externalOpener(url);
+export async function openExternal(url) {
+    if (IS_DESKTOP) {
+        const { openUrl } = await import("@tauri-apps/plugin-opener");
+        return openUrl(url);
+    }
     window.open(url, "_blank", "noopener");
 }

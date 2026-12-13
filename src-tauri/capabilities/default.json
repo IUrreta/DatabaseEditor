@@ -5,13 +5,19 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "core:window:allow-request-user-attention",
     "updater:allow-check",
     "updater:allow-download",
     "updater:allow-install",
     "dialog:allow-open",
     "dialog:allow-ask",
     "dialog:allow-message",
-    "opener:allow-open-url",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [{ "url": "https://*" }, { "url": "http://*" }]
+    },
     "opener:allow-reveal-item-in-dir"
   ]
 }
