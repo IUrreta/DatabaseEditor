@@ -36,7 +36,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "msi"],
+    "targets": ["nsis"],
     "publisher": "IUrreta",
     "category": "Utility",
     "shortDescription": "Save editor for F1 Manager 22, 23 and 24",
