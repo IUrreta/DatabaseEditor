@@ -7,6 +7,7 @@ import { redis } from "../../../lib/redis.js";
 // handed over once and deleted.
 export default async function handler(req, res) {
     if (handleCors(req, res)) return;
+    res.setHeader("Cache-Control", "private, no-store");
 
     const { state } = req.query;
     if (typeof state !== "string" || !DESKTOP_STATE_PATTERN.test(state)) {
@@ -15,11 +16,10 @@ export default async function handler(req, res) {
 
     try {
         const key = desktopLoginKey(state);
-        const token = await redis.get(key);
+        const token = await redis.getdel(key);
         if (!token) {
             return res.status(200).json({ pending: true });
         }
-        await redis.del(key);
         return res.status(200).json({ pending: false, token });
     } catch (err) {
         console.error("Desktop login poll error:", err);

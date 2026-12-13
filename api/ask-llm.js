@@ -1,5 +1,5 @@
 import { getUserTierServer } from "../lib/getUserTierServer.js";
-import { getDailyLimitForTier } from "../lib/rateLimits.js";
+import { getDailyLimitForTier, reserveDailyUse } from "../lib/rateLimits.js";
 import { redis } from "../lib/redis.js";
 import { handleCors } from "../lib/cors.js";
 import { requestOpenAI } from "../lib/openai.js";
@@ -29,14 +29,11 @@ export default async function handler(req, res) {
     const today = new Date().toISOString().slice(0, 10);
     const redisKey = `ratelimit:${userId}:${today}`;
 
-    const used = Number(await redis.get(redisKey)) || 0;
+    const used = limit && await redis.eval(reserveDailyUse, [redisKey], [limit]);
 
-    if (used >= limit) {
+    if (!used) {
       return res.status(429).json({ error: "Daily limit reached" });
     }
-
-    await redis.incr(redisKey);
-    await redis.expire(redisKey, 60 * 60 * 24);
 
     const safeMaxTokens = Math.min(max_tokens || 1500, 4000);
     // const useOpenRouter = shouldUseOpenRouter(tier, used, limit);
@@ -48,7 +45,7 @@ export default async function handler(req, res) {
 
     return res.status(200).json({
       text,
-      used: used + 1,
+      used,
       limit,
       provider: useOpenRouter ? "openrouter" : "openai"
     });

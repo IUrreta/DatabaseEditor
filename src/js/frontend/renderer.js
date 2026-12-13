@@ -3017,7 +3017,10 @@ export async function updateRateLimitsDisplay() {
     let message = "";
     let state = "";
 
-    if (percentage === 0) {
+    if (limit === 0) {
+        state = "rate-blocked";
+        message = "No requests available for this tier";
+    } else if (used === 0) {
         state = "rate-ok";
         message = "All requests available";
     } else if (percentage < 50) {
