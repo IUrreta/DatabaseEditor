@@ -1,9 +1,11 @@
 import { races_names, names_full, team_dict, codes_dict, countries_data, combined_dict, logos_disc, races_map, driversTableLogosDict, f1_teams, f2_teams, f3_teams } from "./config";
+import { getCustomTeamLogo, hasCustomTeamStyle } from "./teamCustomization.js";
 import { resetH2H, queueAutoCompareDrivers } from './head2head';
 import { game_version, custom_team, manageSaveButton, new_update_notifications, updateFront } from "./renderer";
 import { insert_space, manageColor, setCurrentSeason, format_name } from "./transfers";
 import { news_insert_space } from "../backend/scriptUtils/newsUtils.js";
 import { Command } from "../backend/command.js";
+import { getFlagUrl } from "./flags.js";
 
 
 
@@ -39,6 +41,7 @@ let sessionResultsActiveGpAnchor = null;
 let sessionResultsActiveGpMeta = null;
 let sessionResultsLastFetched = null;
 let sessionResultsEditMode = false;
+let sessionResultsEditDotdId = null; // Driver of the Day picked while editing a race
 let sessionResultsDraggedRow = null;
 let sessionResultsDragRaf = 0;
 let sessionResultsDragY = 0;
@@ -778,6 +781,18 @@ function new_color_drivers_table() {
 function manage_teams_table_logos() {
     let logos = document.querySelectorAll(".teams-table-logo-inner")
     logos.forEach(function (logo) {
+        const customLogo = getCustomTeamLogo(logo.dataset.teamid);
+        if (customLogo) {
+            if (logo.tagName !== "IMG") {
+                const newElem = document.createElement("img");
+                newElem.dataset.teamid = logo.dataset.teamid;
+                logo.replaceWith(newElem);
+                logo = newElem;
+            }
+            logo.className = "teams-table-logo-inner team-custom-logo team-custom-table-logo";
+            logo.src = customLogo;
+            return;
+        }
         if (logo.dataset.teamid === "1") {
             logo.className = "teams-table-logo-inner ferrari-team-table-logo"
         }
@@ -957,6 +972,10 @@ function manage_teams_table_logos() {
 function manage_teams_table_names() {
     let names = document.querySelectorAll(".teams-table-team")
     names.forEach(function (name) {
+        if (hasCustomTeamStyle(name.dataset.teamid)) {
+            name.firstChild.innerText = String(combined_dict[name.dataset.teamid] || "").toUpperCase()
+            return
+        }
         if (name.dataset.teamid === "5") {
             if (alpineReplace === "alpine") {
                 name.firstChild.innerText = "ALPINE"
@@ -1767,6 +1786,14 @@ function new_addTeam(teamRaceMap, name, pos, id, lastPositionChange = 0) {
 
 
 function buildF1DriverLogoElement(teamId) {
+    const customLogo = getCustomTeamLogo(teamId);
+    if (customLogo) {
+        const img = document.createElement("img");
+        img.className = "drivers-table-logo team-custom-logo team-custom-table-logo";
+        img.dataset.teamid = teamId;
+        img.src = customLogo;
+        return img;
+    }
     let logo = document.createElement("img");
     logo.classList = "drivers-table-logo";
     logo.dataset.teamid = teamId;
@@ -2426,7 +2453,134 @@ function manageSeasonReview(){
     }
 }
 
+// ---- Records Hub: names that do not fit fall back to shorter forms (no wrapping) ----
+// Drivers: full name -> surname -> three-letter code (the editable DriverCode). Teams: ellipsis.
+let seasonReviewDriverCodes = {};
+let seasonReviewFitObserver = null;
+
+function driverShortCode(driverId, surname) {
+    const code = seasonReviewDriverCodes[Number(driverId)];
+    if (code) return String(code).toUpperCase();
+    return String(surname || "").replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 3).toUpperCase();
+}
+
+// box: the element that clips (overflow hidden); target: where the text goes
+function markFitName(box, target, full, short) {
+    box.classList.add("fit-name");
+    box._fitName = { target, full, short };
+    target.textContent = full;
+}
+
+const overflowsBox = (el) => el.scrollWidth > el.clientWidth + 1;
+
+// Classes the fitting adds, from the mildest to the strongest
+const FIT_CLASSES = ["surnames-only", "no-diff", "single-column", "scrolls", "tight"];
+
+function cardFitBoxes(card) {
+    return [...card.querySelectorAll(".fit-name")].filter((box) => box.clientWidth > 0);
+}
+
+function cardOverflows(card, selector = ".fit-name, .season-review-team-name, .bento-split-list .season-review-wins-name") {
+    return [...card.querySelectorAll(selector)].some((el) => el.clientWidth > 0 && overflowsBox(el));
+}
+
+// Full names back, then the short form for the whole card if one of them does not fit
+function fitCardNames(card) {
+    const boxes = cardFitBoxes(card);
+    boxes.forEach((box) => { box._fitName.target.textContent = box._fitName.full; });
+    const shortable = boxes.filter((box) => box._fitName.short);
+    if (shortable.some(overflowsBox)) {
+        shortable.forEach((box) => { box._fitName.target.textContent = box._fitName.short; });
+    }
+}
+
+export function fitSeasonReviewNames() {
+    const grid = document.querySelector("#season_viewer .bento-grid");
+    if (!grid || grid.clientWidth === 0) return;
+    grid.querySelectorAll("." + FIT_CLASSES.join(", .")).forEach((el) => el.classList.remove(...FIT_CLASSES));
+    grid.querySelectorAll(".fit-name").forEach((box) => { box._fitName.target.textContent = box._fitName.full; });
+
+    // Drivers standings: first names go, then the gap column, then surnames become codes
+    const driverStandings = grid.querySelector(".bento-driver-standings");
+    if (driverStandings && cardOverflows(driverStandings, ".season-review-driver-name")) {
+        driverStandings.classList.add("surnames-only");
+        if (cardOverflows(driverStandings, ".season-review-driver-name")) driverStandings.classList.add("no-diff");
+    }
+    // Teams standings: the gap column goes, then the names are cut with an ellipsis
+    const teamStandings = grid.querySelector(".bento-team-standings");
+    if (teamStandings && cardOverflows(teamStandings, ".season-review-team-name")) teamStandings.classList.add("no-diff");
+
+    grid.querySelectorAll(".bento-item").forEach((card) => {
+        fitCardNames(card);
+        if (!cardOverflows(card)) return;
+        // Two-column lists that still do not fit become one column that scrolls
+        const split = card.querySelector(".bento-split-list");
+        if (split) {
+            split.classList.add("single-column");
+            // Room for the scrollbar only when the column really scrolls
+            if (split.scrollHeight > split.clientHeight + 1) split.classList.add("scrolls");
+            fitCardNames(card);
+        }
+        // Head to head: less room between the columns
+        if (card.querySelector(".race-comparison, .quali-comparison")) {
+            card.classList.add("tight");
+            fitCardNames(card);
+        }
+    });
+}
+
+// The lists' heights come from their card's height, so they can only be measured once the
+// Records view is on screen: filled while hidden, the cards measured 0 and the lists kept a
+// fallback height that cut their last row and let them run past the card.
+function refreshSeasonReviewLayout() {
+    const grid = document.querySelector("#season_viewer .bento-grid");
+    if (!grid || grid.clientWidth === 0) return;
+    // Fold the lists first, so each card gets the height the grid gives it and not the one
+    // its content stretched it to
+    const lists = grid.querySelectorAll(".bento-driver-standings, .bento-team-standings, .race-comparison, .quali-comparison, .poles-comparison, .q3-comparison, .q2-comparison");
+    lists.forEach((el) => { el.style.maxHeight = "0px"; if (el.matches(".race-comparison, .quali-comparison")) el.style.height = "0px"; });
+    void grid.offsetHeight;
+    updateDriversStandingsMaxHeight();
+    updateTeamsStandingsMaxHeight();
+    updateComparisonsMaxHeight();
+    updateQualifyingListsMaxHeight();
+    lists.forEach(snapListToRows);
+    fitSeasonReviewNames();
+}
+
+// A list that scrolls shows whole rows only: its height is cut to the last row that fits
+function snapListToRows(el) {
+    if (!el.classList.contains("with-scrollbar")) return;
+    const rows = [...el.children].filter((row) => row.offsetHeight > 0);
+    if (rows.length < 2) return;
+    const first = rows[0].getBoundingClientRect();
+    const step = rows[1].getBoundingClientRect().top - first.top;
+    const available = parseFloat(el.style.maxHeight);
+    if (!(step > 0) || !(available > 0)) return;
+    const visibleRows = Math.max(1, Math.floor((available - first.height) / step) + 1);
+    const height = Math.ceil((visibleRows - 1) * step + first.height + (first.top - el.getBoundingClientRect().top) * 2);
+    if (height >= available) return;
+    el.style.maxHeight = `${height}px`;
+    if (el.style.height) el.style.height = `${height}px`;
+}
+
+function watchSeasonReviewFit() {
+    if (seasonReviewFitObserver || typeof ResizeObserver === "undefined") return;
+    const grid = document.querySelector("#season_viewer .bento-grid");
+    if (!grid) return;
+    let rafId = null;
+    seasonReviewFitObserver = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => { rafId = null; refreshSeasonReviewLayout(); });
+    });
+    seasonReviewFitObserver.observe(grid);
+    // The cards, and the lists inside them (they narrow when their scrollbar shows up)
+    grid.querySelectorAll(".bento-item, .bento-driver-standings, .bento-team-standings, .race-comparison, .quali-comparison, .poles-comparison, .q3-comparison, .q2-comparison, .bento-standings-half")
+        .forEach((el) => seasonReviewFitObserver.observe(el));
+}
+
 export function populateSeasonReview(data) {
+    seasonReviewDriverCodes = data?.driverCodes || {};
     populateDriversStandingsSeasonReview(data.driversStandings, {
         events: data.events,
         pointsInfo: data.pointsInfo,
@@ -2446,6 +2600,8 @@ export function populateSeasonReview(data) {
     populateDriverOfTheDaySeasonReview(data.driverOfTheDayCounts)
     populatePodiumsTeamsSeasonReview((data.teamPodiumsTotals?.length ? data.teamPodiumsTotals : data.podiumsRecords))
     populatePodiumsDriversSeasonReview(data.podiumsRecords)
+    watchSeasonReviewFit()
+    requestAnimationFrame(refreshSeasonReviewLayout)
 }
 
 function updateRoundsCounterSeasonReview(events) {
@@ -2538,7 +2694,6 @@ function populateComparisonsSeasonReview(comparisons, teamsStandings) {
         name1Div.className = "season-review-comparison-name left";
         const surname1Span = document.createElement("span");
         surname1Span.className = "bold-font";
-        surname1Span.textContent = driver1Surname;
         name1Div.appendChild(surname1Span);
         row.appendChild(name1Div);
 
@@ -2564,12 +2719,13 @@ function populateComparisonsSeasonReview(comparisons, teamsStandings) {
         name2Div.className = "season-review-comparison-name right";
         const surname2Span = document.createElement("span");
         surname2Span.className = "bold-font";
-        surname2Span.textContent = driver2Surname;
         name2Div.appendChild(surname2Span);
         row.appendChild(name2Div);
 
         const driver1Id = Number(item?.driver1Id ?? item?.Driver1ID ?? item?.Driver1Id);
         const driver2Id = Number(item?.driver2Id ?? item?.Driver2ID ?? item?.Driver2Id);
+        markFitName(name1Div, surname1Span, driver1Surname, driverShortCode(driver1Id, driver1Surname));
+        markFitName(name2Div, surname2Span, driver2Surname, driverShortCode(driver2Id, driver2Surname));
         if (driver1Id > 0 && driver2Id > 0) {
             row.addEventListener("click", () => startH2HFromSeasonReview(driver1Id, driver2Id));
         }
@@ -2644,8 +2800,10 @@ function populateDriversStandingsSeasonReview(data, meta = {}) {
         const fullName = news_insert_space(String(driver.DriverName ?? ""));
         const nameParts = fullName.split(" ");
         format_name(fullName, nameParts, nameSpan, surnameSpan, true);
+        nameSpan.classList.add("season-review-first-name");
         nameDiv.appendChild(nameSpan);
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surnameSpan.textContent, driverShortCode(driver.DriverID, surnameSpan.textContent));
         driverDiv.appendChild(nameDiv);
 
         const pointsDiv = document.createElement("div");
@@ -2899,8 +3057,8 @@ function populateQualifyingAnalysisSeasonReview(data) {
         nameDiv.className = "season-review-qualifying-name";
         const surnameSpan = document.createElement("span");
         surnameSpan.className = "bold-font";
-        surnameSpan.textContent = surname;
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surname, driverShortCode(entry?.id, surname));
         row.appendChild(nameDiv);
 
         const countDiv = document.createElement("div");
@@ -3170,8 +3328,8 @@ function populateDriverOfTheDaySeasonReview(data) {
         const surname = fullName.split(" ").pop();
         const surnameSpan = document.createElement("span");
         surnameSpan.className = "bold-font";
-        surnameSpan.textContent = surname;
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surname, driverShortCode(d?.id, surname));
         row.appendChild(nameDiv);
 
         const countDiv = document.createElement("div");
@@ -3328,8 +3486,8 @@ function populatePodiumsDriversSeasonReview(podiumsRecords) {
         const surname = fullName.split(" ").pop();
         const surnameSpan = document.createElement("span");
         surnameSpan.className = "bold-font";
-        surnameSpan.textContent = surname;
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surname, driverShortCode(record?.id, surname));
         row.appendChild(nameDiv);
 
         const countDiv = document.createElement("div");
@@ -3679,7 +3837,7 @@ export function onSessionResultsFetched(data) {
             img.alt = nat;
             img.loading = "lazy";
             img.decoding = "async";
-            img.src = `https://flagsapi.com/${nat}/flat/64.png`;
+            img.src = getFlagUrl(nat);
             driverDiv.appendChild(img);
         }
         const driverName = String(row?.name ?? "");
@@ -3692,7 +3850,25 @@ export function onSessionResultsFetched(data) {
         surnameSpan.textContent = String(surnameSpan.textContent || "").toUpperCase();
         driverDiv.appendChild(nameSpan);
         driverDiv.appendChild(surnameSpan);
-        if (isMainRaceSession && dotdDriverId > 0 && Number(row?.driverId) === dotdDriverId) {
+        if (isEditRace && isMainRaceSession) {
+            // While editing, every driver gets a DotD chip; the selected one is the Driver of the Day
+            const rowDriverId = Number(row?.driverId);
+            const dotdChip = document.createElement("span");
+            dotdChip.className = "session-results-dotd session-results-dotd-choice";
+            dotdChip.textContent = "DotD";
+            dotdChip.title = "Set as Driver of the Day";
+            dotdChip.dataset.driverid = String(rowDriverId);
+            dotdChip.classList.toggle("selected", rowDriverId === Number(sessionResultsEditDotdId));
+            dotdChip.addEventListener("click", (e) => {
+                e.stopPropagation();
+                sessionResultsEditDotdId = rowDriverId;
+                document.querySelectorAll(".session-results-dotd-choice").forEach((chip) => {
+                    chip.classList.toggle("selected", Number(chip.dataset.driverid) === rowDriverId);
+                });
+            });
+            driverDiv.appendChild(dotdChip);
+        }
+        else if (isMainRaceSession && dotdDriverId > 0 && Number(row?.driverId) === dotdDriverId) {
             const dotdSpan = document.createElement("span");
             dotdSpan.className = "session-results-dotd";
             dotdSpan.textContent = "DotD";
@@ -4097,7 +4273,12 @@ async function saveSessionResultsRaceEdits() {
 
     try {
         const isSprint = sessionKeyLower === "sprintrace";
-        const resp = await new Command("editRaceResults", { raceId, edits, isSprint, sessionKey: sessionKeyLower }).promiseExecute();
+        const payload = { raceId, edits, isSprint, sessionKey: sessionKeyLower };
+        const originalDotd = Number(meta?.dotdDriverId);
+        if (sessionKeyLower === "race" && Number(sessionResultsEditDotdId) > 0 && Number(sessionResultsEditDotdId) !== originalDotd) {
+            payload.dotdDriverId = Number(sessionResultsEditDotdId);
+        }
+        const resp = await new Command("editRaceResults", payload).promiseExecute();
         await updateFront(resp);
         sessionResultsEditMode = false;
         manageSaveButton(false);
@@ -4215,6 +4396,9 @@ function setupSessionResultsEditToggle() {
         sessionResultsEditMode = !sessionResultsEditMode;
         if (!sessionResultsEditMode) {
             manageSaveButton(false);
+        } else {
+            const currentDotd = Number(meta?.dotdDriverId);
+            sessionResultsEditDotdId = currentDotd > 0 ? currentDotd : null;
         }
         onSessionResultsFetched(sessionResultsLastFetched);
     });

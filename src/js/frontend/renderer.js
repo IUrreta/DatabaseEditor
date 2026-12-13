@@ -12,10 +12,11 @@ import { loadSaveTracks, combined_dict, abreviations_dict, codes_dict, logos_dis
 import {
     freeDriversDiv, insert_space, place_staff, remove_drivers, add_marquees_transfers, place_drivers, sortList, update_name,
     manage_modal,
-    loadJuniorTeamDrivers,
     initFreeDriversElems
 } from './transfers';
 import { load_calendar, updatePreviousSeasonCalendarIcon } from './calendar';
+import { renderJuniorGrid, resetJuniorView } from './juniorGrid';
+import './connectionStatus';
   import {
       load_performance, load_performance_graph, load_attributes, manage_engineStats, load_cars, load_custom_engines,
       order_by, load_car_attributes, viewingGraph, load_parts_stats, load_parts_list, update_max_design, teamsEngine, load_one_part,
@@ -30,7 +31,7 @@ import {
 } from './stats';
 import {
     resetH2H, hideComp, colors_dict, load_drivers_h2h, sprintsListeners, racePaceListener, qualiPaceListener, manage_h2h_bars, load_labels_initialize_graphs,
-    reload_h2h_graphs, init_colors_dict, edit_colors_dict, setMidGrid, setMaxRaces, setRelativeGrid
+    reload_h2h_graphs, init_colors_dict, edit_colors_dict, onColorsDictInit, setMidGrid, setMaxRaces, setRelativeGrid
 } from './head2head';
 import { place_news, updateNewsYearsButton } from './news.js';
 import { load_regulations, gather_regulations_data } from './regulations.js';
@@ -41,11 +42,19 @@ import { Command } from "../backend/command.js";
 import { saveAs } from "file-saver";
 import members from "../../data/members.json"
 import { createTeamReplacers, logos_configs, pretty_names } from "./teamReplacements.js";
+import {
+    EDITOR_TEAMS, CUSTOM_STYLE, CUSTOM_TEAM_ID, initTeamCustomization, clearCustomTeamStyles, applyCustomTeamStyle,
+    reapplyCustomColorsDict, logoStorageKey, getCustomTeamLogo, currentTeamColors, toHexColor
+} from "./teamCustomization.js";
+import { initTeamEditor, loadTeamEditor, collectTeamEditor } from "./teamEditor.js";
 
 import bootstrap from "bootstrap/dist/js/bootstrap.bundle.min.js";
 import { getRecentHandles, saveHandleToRecents, removeRecentHandle } from './recentsManager.js';
 import { initSeasonMods, syncAduoTpToggles, syncMods2025Dependencies, updateMod2025Blocking } from './seasonMods.js';
 import { inverted_countries_abreviations } from '../backend/scriptUtils/countries.js';
+import { getFlagUrl } from "./flags.js";
+import { isDesktop, deliverExportedSave, markSaveDirty, markSaveClean, openExternal } from "../platform/index.js";
+import { apiFetch, apiOrigin, setAuthToken } from "../platform/api.js";
 
 
 
@@ -76,7 +85,6 @@ const seasonModsDiv = document.getElementById("season_mods")
 const newsDiv = document.getElementById("news")
 
 const patchNotesBody = document.getElementById("patchNotesBody")
-const selectImageButton = document.getElementById('selectImage');
 const patreonLoginButton = document.getElementById('patreonLoginButton');
 const patreonLogoutButton = document.getElementById('patreonLogoutButton');
 const patreonToolLoginButton = document.getElementById('patreonToolLoginButton');
@@ -117,7 +125,6 @@ const updateInfo = document.querySelector(".update-info")
 const turningPointsFrequencyConfig = document.getElementById("turningPointsFrequencyConfig");
 const turningPointsFrequencySlider = document.getElementById("turningPointsFrequencySlider");
 const turningPointsFrequencyLabel = document.getElementById("turningPointsFrequencyLabel");
-const forceEditorMinimapColorsToggle = document.getElementById("forceEditorMinimapColorsToggle");
 
 function updateTurningPointsFrequencyUI() {
     if (!turningPointsFrequencySlider || !turningPointsFrequencyLabel) return;
@@ -133,11 +140,8 @@ function updateTurningPointsFrequencyUI() {
     turningPointsFrequencyLabel.className = `option-state ${directionClass}`;
 }
 
-const fileInput = document.getElementById('fileInput');
 const saveFileInput = document.getElementById('saveFileInput');
-const noNotifications = ["Custom Engines fetched", "Cars fetched", "Part values fetched", "Parts stats fetched", "Team expertise fetched", "Team next season expertise fetched", "Expertise updated", "Next season expertise updated", "24 Year", "Game Year", "Performance fetched", "Season performance fetched", "Config", "ERROR", "Montecarlo fetched", "TeamData Fetched", "Progress", "JIC", "Calendar fetched", "Contract fetched", "Staff Fetched", "Engines fetched", "Results fetched", "Year fetched", "Numbers fetched", "H2H fetched", "DriversH2H fetched", "H2HDriver fetched", "Retirement fetched", "Prediction Fetched", "Events to Predict Fetched", "Events to Predict Modal Fetched"]
-const glowSpot = document.querySelector('.glow-spot');
-const blockDiv = document.getElementById('blockDiv');
+const noNotifications = ["Custom Engines fetched", "Cars fetched", "Part values fetched", "Parts stats fetched", "Team expertise fetched", "Team next season expertise fetched", "Expertise updated", "Next season expertise updated", "24 Year", "Game Year", "Performance fetched", "Season performance fetched", "Config", "ERROR", "Montecarlo fetched", "TeamData Fetched", "Progress", "JIC", "Calendar fetched", "Contract fetched", "Staff Fetched", "Engines fetched", "Results fetched", "Year fetched", "Numbers fetched", "H2H fetched", "DriversH2H fetched", "H2HDriver fetched", "Retirement fetched", "Prediction Fetched", "Events to Predict Fetched", "Events to Predict Modal Fetched", "Junior grid fetched"]
 
 let difficulty_dict = {
     "-2": "Custom",
@@ -164,6 +168,9 @@ let difcultyCustom = "default"
 
 export let game_version = 2023;
 export let custom_team = false;
+let customTeamColors = { primary: "#ffffff", secondary: "#000000" };
+// Logos uploaded in the team editor, by team id (32 = the game's custom team). Stored in the save.
+let teamLogos = {};
 export let nightlyBlock = false;
 let latestSaveYear = null;
 let firstShow = false;
@@ -175,7 +182,6 @@ let isSaveSelected = 0;
 let scriptSelected = 0;
 let divBlocking = 1;
 let saveName;
-let tempImageData = null;
 let lastVisibleIndex = 0;
 let viewerLoaded = false;
 
@@ -272,16 +278,69 @@ async function getPatchNotes() {
 }
 
 // Patreon OAuth Logic
+function startPatreonLogin() {
+    if (isDesktop) {
+        startDesktopPatreonLogin();
+        return;
+    }
+    window.location.href = '/api/auth/patreon/login';
+}
+
+let desktopLoginPoll = null;
+
+/**
+ * Desktop app: the login happens in the system browser. The app makes up a one-time `state`,
+ * the site stores the session under it once Patreon answers, and the app picks it up here.
+ */
+async function startDesktopPatreonLogin() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const state = "desktop_" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    try {
+        await openExternal(`${apiOrigin()}/api/auth/patreon/login?state=${state}`);
+    } catch {
+        new_update_notifications("Could not open Patreon. Check your default browser and try again.", "warning");
+        return;
+    }
+    new_update_notifications("Finish logging in with Patreon in your browser", "success");
+
+    clearInterval(desktopLoginPoll);
+    const startedAt = Date.now();
+    const poll = setInterval(async () => {
+        if (Date.now() - startedAt > 10 * 60 * 1000) {
+            clearInterval(poll);
+            desktopLoginPoll = null;
+            new_update_notifications("Patreon login timed out. Please try again.", "warning");
+            return;
+        }
+        try {
+            const res = await apiFetch(`/api/auth/desktop/poll?state=${state}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (poll !== desktopLoginPoll || data.pending || !data.token) return;
+            clearInterval(poll);
+            desktopLoginPoll = null;
+            setAuthToken(data.token);
+            document.dispatchEvent(new Event("dbeditor:patreon-login"));
+            const tier = await getUserTier();
+            updatePatreonUI(tier);
+            if (!tier.isLoggedIn) {
+                new_update_notifications("Could not verify your Patreon session. Please try again.", "warning");
+                return;
+            }
+            new_update_notifications(`Welcome ${tier.user?.fullName || ""}! Tier: ${tier.tier}`, "success");
+        } catch {
+            // offline for a moment: keep trying until the timeout
+        }
+    }, 2000);
+    desktopLoginPoll = poll;
+}
+
 if (patreonLoginButton) {
-    patreonLoginButton.addEventListener('click', () => {
-        window.location.href = '/api/auth/patreon/login';
-    });
+    patreonLoginButton.addEventListener('click', startPatreonLogin);
 }
 
 if (patreonToolLoginButton) {
-    patreonToolLoginButton.addEventListener('click', () => {
-        window.location.href = '/api/auth/patreon/login';
-    });
+    patreonToolLoginButton.addEventListener('click', startPatreonLogin);
 }
 
 if (patreonLogoutButton) {
@@ -324,6 +383,12 @@ if (saveFileButton && saveFileInput) {
 
 
 async function handleLogout() {
+    if (isDesktop) {
+        // The desktop session is just the stored token
+        setAuthToken(null);
+        updatePatreonUI({ isLoggedIn: false, tier: 'Free', tierNumber: 0, whitelisted: false, paidMember: false });
+        return;
+    }
     try {
         const response = await fetch('/api/auth/patreon/logout');
 
@@ -343,7 +408,7 @@ async function handleLogout() {
  */
 export async function getUserTier() {
     try {
-        const response = await fetch('/api/me');
+        const response = await apiFetch('/api/me');
         const data = await response.json();
 
         // The structure matches what api/me.js returns
@@ -365,6 +430,8 @@ export async function getUserTier() {
 }
 
 async function validateSession() {
+    // The desktop app has no cookie: /api/me tells whether its token is still valid
+    if (isDesktop) return true;
     try {
         const res = await fetch("/api/check-cookie");
         const data = await res.json();
@@ -398,9 +465,11 @@ if (code) {
         .then(res => res.json())
         .then(data => {
             if (data.success && data.desktop) {
-                new_update_notifications("Logged in to DB Editor Desktop. You can close this tab.", "success");
+                // Login started from the desktop app: it picks the session up by itself
+                new_update_notifications(`Logged in as ${data.user.fullName} in the desktop app. You can close this tab.`, "success");
                 getUserTier().then(updatePatreonUI);
-            } else if (data.success) {
+            }
+            else if (data.success) {
                 new_update_notifications(`Welcome ${data.user.fullName}! Tier: ${data.tier}`, "success");
 
                 // Update UI
@@ -824,6 +893,12 @@ export async function updateFront(data) {
     }
     if (data.unlocksDownload !== undefined) {
         downloadSaveButton.classList.remove("hidden")
+        // Only edits the user made count as unsaved changes. Work the editor does by itself
+        // (generating news, automatic fixes) and errors don't, so reloading the save when
+        // the game writes it never asks about changes the user didn't make.
+        if (!data.autoChange && responseTyppe !== "Error") {
+            markSaveDirty();
+        }
     }
 }
 
@@ -924,6 +999,7 @@ const messageHandlers = {
     },
     "Save loaded succesfully": (message) => {
         isSaveSelected = 1;
+        resetJuniorView();
         viewerLoaded = false;
         remove_drivers();
         removeStatsDrivers();
@@ -931,6 +1007,9 @@ const messageHandlers = {
         place_drivers(message);
         sortList("free-drivers");
         place_drivers_editStats(message);
+    },
+    "Junior grid fetched": (message) => {
+        renderJuniorGrid(message);
     },
     "Drivers fetched": (message) => {
         remove_drivers();
@@ -983,9 +1062,6 @@ const messageHandlers = {
     },
     "Contract fetched": (message) => {
         manage_modal(message);
-    },
-    "Junior team drivers fetched": (message) => {
-        loadJuniorTeamDrivers(message);
     },
     "Year fetched": (message) => {
         latestSaveYear = Number(message);
@@ -1086,6 +1162,9 @@ const messageHandlers = {
     },
     "Game Year": (message) => {
         manage_game_year(message)
+    },
+    "Game edition": (edition) => {
+        manage_game_edition(edition)
     },
     "Part values fetched": (message) => {
         load_one_part(message)
@@ -1244,73 +1323,6 @@ async function migrateLegacyNewsOnce() {
     }
 }
 
-
-if (glowSpot && blockDiv) {
-    const defaultPosition = {
-        left: '50%',
-        top: '0',
-        transform: 'translateX(-50%)',
-    };
-
-    let restoreTimeout;
-
-    const isLandingVisible = () => !blockDiv.classList.contains('disappear');
-
-    const rootStyle = document.documentElement.style;
-    const setGlowVars = (x, y) => {
-        rootStyle.setProperty('--glow-x', x);
-        rootStyle.setProperty('--glow-y', y);
-    };
-
-    const syncGlowVarsToGlowSpotCenter = () => {
-        const rect = glowSpot.getBoundingClientRect();
-        setGlowVars(`${rect.left + rect.width / 2}px`, `${rect.top + rect.height / 2}px`);
-    };
-
-    const resetGlowSpotPosition = () => {
-        glowSpot.style.left = defaultPosition.left;
-        glowSpot.style.top = defaultPosition.top;
-        glowSpot.style.transform = defaultPosition.transform;
-        syncGlowVarsToGlowSpotCenter();
-    };
-
-    const updateGlowSpotPosition = (event) => {
-        if (!isLandingVisible()) {
-            return;
-        }
-
-        glowSpot.classList.remove('glow-spot--off');
-        const x = `${event.clientX}px`;
-        const y = `${event.clientY}px`;
-        glowSpot.style.left = x;
-        glowSpot.style.top = y;
-        glowSpot.style.transform = 'translate(-50%, -50%)';
-        setGlowVars(x, y);
-    };
-
-    const fadeToDefaultPosition = () => {
-        glowSpot.classList.add('glow-spot--off');
-
-        clearTimeout(restoreTimeout);
-        restoreTimeout = setTimeout(() => {
-            resetGlowSpotPosition();
-            glowSpot.classList.remove('glow-spot--off');
-        }, 200);
-    };
-
-    const observer = new MutationObserver(() => {
-        if (isLandingVisible()) {
-            glowSpot.classList.remove('glow-spot--off');
-        } else {
-            fadeToDefaultPosition();
-        }
-    });
-
-    observer.observe(blockDiv, { attributes: true, attributeFilter: ['class'] });
-
-    resetGlowSpotPosition();
-    window.addEventListener('mousemove', updateGlowSpotPosition);
-}
 
 export async function generateNews() {
     const patreonTier = await getUserTier();
@@ -1471,7 +1483,22 @@ function manage_game_year(info) {
         })
         document.querySelector(".only-mentality").classList.add("d-none")
     }
-    replace_modal_teams(game_version)
+}
+
+// The footer shows the game the save is from. F1 Manager 2022 saves use the 2023 setup
+// (manage_game_year) and hide what 2022 can't do (elements with .game22-hidden).
+function manage_game_edition(edition) {
+    const is22 = edition === "22"
+    document.body.classList.toggle("game-22", is22)
+    document.getElementById("year22").classList.toggle("activated", is22)
+    if (is22) {
+        document.getElementById("year23").classList.remove("activated")
+        document.getElementById("year24").classList.remove("activated")
+        // Leave a tab that is hidden for this save
+        if (document.getElementById("modpill").classList.contains("active")) {
+            document.getElementById("transferpill")?.click()
+        }
+    }
 }
 
 function manage_custom_team(nameColor) {
@@ -1491,7 +1518,6 @@ function manage_custom_team(nameColor) {
         document.getElementById("customTeamDropdown").classList.remove("d-none")
         document.getElementById("customTeamComparison").classList.remove("d-none")
         document.getElementById("customTeamContract").classList.remove("d-none")
-        document.getElementById("customizeTeam").classList.remove("d-none")
         document.querySelectorAll(".ct-replace").forEach(function (elem) {
             elem.textContent = nameColor[1].toUpperCase()
         })
@@ -1510,7 +1536,6 @@ function manage_custom_team(nameColor) {
         document.getElementById("customTeamDropdown").classList.add("d-none")
         document.getElementById("customTeamComparison").classList.add("d-none")
         document.getElementById("customTeamContract").classList.add("d-none")
-        document.getElementById("customizeTeam").classList.add("d-none")
         document.querySelectorAll(".custom-car-performance").forEach(function (elem) {
             elem.classList.add("d-none")
         })
@@ -1530,30 +1555,9 @@ function replace_custom_team_color(primary, secondary) {
     root.style.setProperty('--custom-team-secondary-transparent', secondary + "30");
     edit_colors_dict("320", primary)
     edit_colors_dict("321", secondary)
-    document.getElementById("primarySelector").value = primary
-    document.getElementById("secondarySelector").value = secondary
-    document.getElementById("primaryReader").value = primary.toUpperCase()
-    document.getElementById("secondaryReader").value = secondary.toUpperCase()
+    customTeamColors = { primary, secondary }
 }
 
-
-selectImageButton.addEventListener('click', () => {
-    fileInput.click();
-});
-
-
-
-// Función para manejar la selección de archivo
-fileInput.addEventListener('change', (event) => {
-    let file = event.target.files[0];
-    const reader = new FileReader();
-    reader.onload = function () {
-        tempImageData = reader.result;
-
-        document.querySelector(".logo-preview").src = reader.result;
-    };
-    reader.readAsDataURL(file);
-});
 
 export function replace_custom_team_logo(path) {
     //if not image selected, return
@@ -1561,7 +1565,7 @@ export function replace_custom_team_logo(path) {
         return;
     }
     // Si el string base64 no tiene el prefijo, se lo agregamos.
-    if (!path.startsWith("data:image/")) {
+    if (!path.startsWith("data:image/") && !path.startsWith("../")) {
         // Ajusta el tipo de imagen ("png", "jpeg", etc.) según corresponda.
         path = "data:image/png;base64," + path;
     }
@@ -1570,7 +1574,6 @@ export function replace_custom_team_logo(path) {
     document.querySelectorAll(".custom-replace").forEach(function (elem) {
         elem.src = path;
     });
-    document.querySelector(".logo-preview").src = path;
 }
 
 
@@ -1614,7 +1617,7 @@ function populateNationalityMenu(menu, button, flag, onSelect) {
         item.dataset.value = code;
 
         const itemFlag = document.createElement("img");
-        itemFlag.src = `https://flagsapi.com/${code}/flat/64.png`;
+        itemFlag.src = getFlagUrl(code);
         itemFlag.alt = code;
 
         const label = document.createElement("span");
@@ -1725,15 +1728,26 @@ function manage_config(info, year_config = false) {
     manage_config_content(info, year_config)
 }
 
+// Applies the teams' looks: presets (Alpine -> Andretti, ...) and custom styles from the team editor.
+// info = { teams: { key: preset | "custom" }, teamStyles: { id: { name, primary, secondary } } }
 function replace_all_teams(info) {
-    let teams = info["teams"]
-    const alphatauri = teams["alphatauri"]
-    const alpine = teams["alpine"]
-    const alfa = teams["alfa"]
-    const redbull = teams["redbull"] || "redbull"
-    const aston = teams["aston"] || "aston"
-    const williams = teams["williams"] || "williams"
-    const haas = teams["haas"] || "haas"
+    const teams = info["teams"] || {}
+    const teamStyles = info["teamStyles"] || {}
+    const styleOf = (key, fallback) => {
+        const value = teams[key] || fallback
+        return value === CUSTOM_STYLE ? fallback : value
+    }
+
+    // Custom styles sit on top of the base preset, so undo them before the presets run again
+    clearCustomTeamStyles()
+
+    const alphatauri = styleOf("alphatauri", "alphatauri")
+    const alpine = styleOf("alpine", "alpine")
+    const alfa = styleOf("alfa", "alfa")
+    const redbull = styleOf("redbull", "redbull")
+    const aston = styleOf("aston", "aston")
+    const williams = styleOf("williams", "williams")
+    const haas = styleOf("haas", "haas")
 
     alphaTauriReplace(alphatauri)
     alpineReplace(alpine)
@@ -1742,19 +1756,72 @@ function replace_all_teams(info) {
     alfaReplace(alfa)
     redbullReplace(redbull)
     astonReplace(aston)
-    update_logo("alpine", logos_configs[alpine], alpine)
-    update_logo("williams", logos_configs[williams], williams)
-    update_logo("haas", logos_configs[haas], haas)
-    update_logo("alfa", logos_configs[alfa], alfa)
-    update_logo("alphatauri", logos_configs[alphatauri], alphatauri)
-    update_logo("redbull", logos_configs[redbull], redbull)
-    update_logo("aston", logos_configs[aston], aston)
+
+    for (const team of EDITOR_TEAMS) {
+        if (teams[team.key] !== CUSTOM_STYLE) continue
+        const style = teamStyles[team.id] || {}
+        applyCustomTeamStyle(team.id, { ...style, logo: teamLogos[team.id] || null })
+    }
+
+    const logoOf = (id, preset) => getCustomTeamLogo(id) || logos_configs[preset]
+    update_logo("alpine", logoOf(5, alpine), alpine)
+    update_logo("williams", logoOf(6, williams), williams)
+    update_logo("haas", logoOf(7, haas), haas)
+    update_logo("alfa", logoOf(9, alfa), alfa)
+    update_logo("alphatauri", logoOf(8, alphatauri), alphatauri)
+    update_logo("redbull", logoOf(3, redbull), redbull)
+    update_logo("aston", logoOf(10, aston), aston)
 
     // Notify other screens (e.g. transfers lineups circle) that team names/logos changed.
     document.dispatchEvent(new CustomEvent("teamsReplaced", { detail: { teams } }));
 }
 
+function loadTeamEditorFromConfig(info) {
+    let customTeam = null
+    if (custom_team) {
+        customTeam = {
+            name: combined_dict[32] || "Custom Team",
+            primary: customTeamColors.primary,
+            secondary: customTeamColors.secondary,
+            logo: teamLogos[CUSTOM_TEAM_ID] || null,
+        }
+    }
+    loadTeamEditor(info, {
+        logos: teamLogos,
+        minimapSupported: game_version === 2024 && !document.body.classList.contains("game-22"),
+        customTeam,
+    })
+}
+
+// Where older versions kept uploaded logos (the browser, not the save)
+function legacyLogoKey(teamId) {
+    return Number(teamId) === CUSTOM_TEAM_ID ? `${saveName}_image` : logoStorageKey(saveName, teamId)
+}
+
+// Logos an older version left in the browser go into the save, so they travel with it
+function moveLegacyLogosToSave() {
+    if (!saveName) return
+    const moved = {}
+    for (const id of [...EDITOR_TEAMS.map((t) => t.id), CUSTOM_TEAM_ID]) {
+        const legacy = localStorage.getItem(legacyLogoKey(id))
+        if (legacy && !teamLogos[id] && /^data:image\//.test(legacy)) moved[id] = legacy
+    }
+    if (!Object.keys(moved).length) return
+    Object.assign(teamLogos, moved)
+    new Command("moveTeamLogosToSave", { logos: moved }).execute()
+}
+
+function forgetLegacyLogos() {
+    if (!saveName) return
+    for (const id of [...EDITOR_TEAMS.map((t) => t.id), CUSTOM_TEAM_ID]) localStorage.removeItem(legacyLogoKey(id))
+}
+
 function manage_config_content(info, year_config = false) {
+    if (!year_config && info?.logos) {
+        teamLogos = { ...info.logos }
+        moveLegacyLogosToSave()
+        info.logos = { ...teamLogos }
+    }
     if (info["renaultEngine"] === "honda") {
         setRenaultEnginePresentation("honda");
     }
@@ -1763,7 +1830,7 @@ function manage_config_content(info, year_config = false) {
     }
     replace_all_teams(info)
     if (!year_config) {
-        let image = localStorage.getItem(`${saveName}_image`);
+        let image = teamLogos[CUSTOM_TEAM_ID];
         if (image) {
             replace_custom_team_logo(image);
         }
@@ -1794,9 +1861,7 @@ function manage_config_content(info, year_config = false) {
         update_mentality_span(info["frozenMentality"])
         update_refurbish_span(info["refurbish"])
         update_development_span(info["freezeDevelopment"])
-        if (forceEditorMinimapColorsToggle) {
-            forceEditorMinimapColorsToggle.checked = parseInt(info["forceEditorMinimapColors"] || 0, 10) === 1;
-        }
+        loadTeamEditorFromConfig(info)
 
         if (turningPointsFrequencySlider) {
             let presetIndex = info?.turningPointsFrequencyPreset;
@@ -1914,50 +1979,17 @@ const { alphaTauriReplace, alpineReplace, williamsReplace, haasReplace, alfaRepl
     change_css_variables
 });
 
-function replace_modal_teams(version) {
-    if (version === 2024) {
-        document.getElementById("alphaModalLogo").src = logos_configs["visarb"]
-        document.getElementById("alphaModalLogo").className = "visarblogo non-changable"
-        document.getElementById("alphaModalName").textContent = pretty_names["visarb"]
-        document.getElementById("alfaModalLogo").src = logos_configs["stake"]
-        document.getElementById("alfaModalName").textContent = pretty_names["stake"]
-    }
-    else if (version === 2023) {
-        document.getElementById("alphaModalLogo").src = logos_configs["alphatauri"]
-        document.getElementById("alphaModalLogo").className = "alphataurilogo non-changable"
-        document.getElementById("alphaModalName").textContent = pretty_names["alphatauri"]
-        document.getElementById("alfaModalLogo").src = logos_configs["alfa"]
-        document.getElementById("alfaModalName").textContent = pretty_names["alfa"]
-    }
-}
-
-//select all team-change-button
-document.querySelectorAll(".team-change-button").forEach(function (elem) {
-    elem.querySelectorAll("a").forEach(function (a) {
-        a.addEventListener("click", function () {
-            elem.querySelector("button span").textContent = a.textContent
-            elem.querySelector("button").dataset.value = a.dataset.value
-        })
-    })
-})
+initTeamCustomization({ edit_colors_dict });
+initTeamEditor();
+onColorsDictInit(reapplyCustomColorsDict);
 
 export function applyConfigFromEditorUI(overrides = {}) {
-    let alphatauri = document.querySelector("#alphaTauriReplaceButton").querySelector("button").dataset.value
-    let alpine = document.querySelector("#alpineReplaceButton").querySelector("button").dataset.value
-    let williams = document.querySelector("#williamsReplaceButton").querySelector("button").dataset.value
-    let haas = document.querySelector("#haasReplaceButton").querySelector("button").dataset.value
-    let alfa = document.querySelector("#alfaReplaceButton").querySelector("button").dataset.value
-    let redbull = document.querySelector("#redbullReplaceButton").querySelector("button").dataset.value
-    let aston = document.querySelector("#astonReplaceButton").querySelector("button").dataset.value
-
+    const teamEditor = collectTeamEditor()
+    const teams = { ...teamEditor.teams }
     if (overrides && typeof overrides === "object") {
-        if (typeof overrides.alphatauri === "string") alphatauri = overrides.alphatauri;
-        if (typeof overrides.alpine === "string") alpine = overrides.alpine;
-        if (typeof overrides.williams === "string") williams = overrides.williams;
-        if (typeof overrides.haas === "string") haas = overrides.haas;
-        if (typeof overrides.alfa === "string") alfa = overrides.alfa;
-        if (typeof overrides.redbull === "string") redbull = overrides.redbull;
-        if (typeof overrides.aston === "string") aston = overrides.aston;
+        for (const team of EDITOR_TEAMS) {
+            if (typeof overrides[team.key] === "string") teams[team.key] = overrides[team.key];
+        }
     }
 
     let mentalityFrozen = 0;
@@ -1972,10 +2004,6 @@ export function applyConfigFromEditorUI(overrides = {}) {
     if (document.getElementById("freezeDevelopmentToggle").checked) {
         freezeDevelopment = 1;
     }
-    let forceEditorMinimapColors = 0;
-    if (forceEditorMinimapColorsToggle && forceEditorMinimapColorsToggle.checked) {
-        forceEditorMinimapColors = 1;
-    }
     let difficulty = 0;
     let disabledList = {}
     let triggerList = {}
@@ -1985,17 +2013,11 @@ export function applyConfigFromEditorUI(overrides = {}) {
         triggerList[id] = elem.dataset.value
     })
     let data = {
-        alphatauri: alphatauri,
-        alpine: alpine,
-        williams: williams,
-        haas: haas,
-        alfa: alfa,
-        redbull: redbull,
-        aston: aston,
+        ...teams,
+        teamStyles: teamEditor.teamStyles,
         frozenMentality: mentalityFrozen,
         refurbish: refurbish,
         freezeDevelopment: freezeDevelopment,
-        forceEditorMinimapColors: forceEditorMinimapColors,
         disabled: disabledList,
         triggerList: triggerList,
         playerTeam: playerTeam
@@ -2005,27 +2027,46 @@ export function applyConfigFromEditorUI(overrides = {}) {
     data.turningPointsFrequencyPreset = tpPresetIndex;
 
     changeTheme()
-    if (custom_team) {
-        data["primaryColor"] = document.getElementById("primarySelector").value
-        data["secondaryColor"] = document.getElementById("secondarySelector").value
+    if (custom_team && teamEditor.customTeam) {
+        data["primaryColor"] = toHexColor(teamEditor.customTeam.primary)
+        data["secondaryColor"] = toHexColor(teamEditor.customTeam.secondary, "#000000")
         replace_custom_team_color(data["primaryColor"], data["secondaryColor"])
     }
     reload_performance_graph()
     reload_h2h_graphs()
 
     if (isSaveSelected === 1) {
+        // Logos are stored in the save (sent with the config below)
+        teamLogos = {}
+        for (const team of EDITOR_TEAMS) {
+            if (teamEditor.logos[team.id]) teamLogos[team.id] = teamEditor.logos[team.id]
+        }
+        if (custom_team && teamEditor.customTeam) {
+            if (teamEditor.customTeam.logo) teamLogos[CUSTOM_TEAM_ID] = teamEditor.customTeam.logo
+            replace_custom_team_logo(teamEditor.customTeam.logo || "../assets/images/logos/placeholder.png")
+        }
+        data.logos = {}
+        for (const team of EDITOR_TEAMS) data.logos[team.id] = teamLogos[team.id] || null
+        if (custom_team && teamEditor.customTeam) data.logos[CUSTOM_TEAM_ID] = teamLogos[CUSTOM_TEAM_ID] || null
+        forgetLegacyLogos()
+
+        replace_all_teams({ teams, teamStyles: teamEditor.teamStyles })
+
+        // The minimap colour is the one the editor shows now (preset or custom)
+        if (teamEditor.minimapSupported) {
+            data.minimap = teamEditor.minimap
+            data.minimapColors = {}
+            for (const team of EDITOR_TEAMS) {
+                if (teamEditor.minimap[team.id] === 1) {
+                    data.minimapColors[team.id] = currentTeamColors(team.id).primary
+                }
+            }
+        }
         const command = new Command("configUpdate", data);
         command.execute();
-        let info = { teams: { alphatauri: alphatauri, alpine: alpine, williams: williams, haas: haas, alfa: alfa, redbull: redbull, aston: aston } }
-        replace_all_teams(info)
         reloadTables()
         reload_performance_graph()
         reload_h2h_graphs()
-        if (tempImageData) {
-            localStorage.setItem(`${saveName}_image`, tempImageData);
-        }
-
-        replace_custom_team_logo(document.querySelector(".logo-preview").src)
 
         if (!configCopy || typeof configCopy !== "object") {
             configCopy = {};
@@ -2033,17 +2074,13 @@ export function applyConfigFromEditorUI(overrides = {}) {
         if (!configCopy.teams || typeof configCopy.teams !== "object") {
             configCopy.teams = {};
         }
-        configCopy.teams.alphatauri = alphatauri;
-        configCopy.teams.alpine = alpine;
-        configCopy.teams.williams = williams;
-        configCopy.teams.haas = haas;
-        configCopy.teams.alfa = alfa;
-        configCopy.teams.redbull = redbull;
-        configCopy.teams.aston = aston;
+        Object.assign(configCopy.teams, teams);
+        configCopy.teamStyles = teamEditor.teamStyles;
+        configCopy.logos = { ...teamLogos };
+        if (data.minimap) configCopy.minimap = data.minimap;
         configCopy.frozenMentality = mentalityFrozen;
         configCopy.refurbish = refurbish;
         configCopy.freezeDevelopment = freezeDevelopment;
-        configCopy.forceEditorMinimapColors = forceEditorMinimapColors;
         configCopy.triggerList = triggerList;
         configCopy.turningPointsFrequencyPreset = tpPresetIndex;
         if (data.primaryColor) {
@@ -2306,7 +2343,7 @@ function downloadExportedSave(command) {
 
     startDownloadSaveProgressSimulation();
 
-    downloadSaveWorkerHandler = (msg) => {
+    downloadSaveWorkerHandler = async (msg) => {
         if (!isDownloadingSave) return;
 
         const response = msg?.data;
@@ -2330,7 +2367,18 @@ function downloadExportedSave(command) {
                 throw new Error("Missing exported data");
             }
 
-            saveAs(new Blob([finalData], { type: "application/binary" }), filename);
+            if (command === "panicDownload") {
+                saveAs(new Blob([finalData], { type: "application/binary" }), filename);
+                finishDownloadSaveProgress();
+                return;
+            }
+            // Desktop: written straight into the game folder (with a backup); web: downloaded.
+            const result = await deliverExportedSave(finalData, filename);
+            if (result === "cancelled") {
+                resetDownloadSaveProgress();
+                return;
+            }
+            markSaveClean();
             finishDownloadSaveProgress();
         } catch (e) {
             console.error("Failed to download exported save:", e);
@@ -2829,8 +2877,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         patchModal.show();
     }
 
-    let recents = await getRecentHandles();
-    populateRecentHandles(recents);
+    if (!isDesktop) {
+        document.querySelector(".desktop-promo").classList.remove("d-none");
+        // The desktop app lists the saves from the game folder instead (desktopApp.js).
+        let recents = await getRecentHandles();
+        populateRecentHandles(recents);
+    }
 
 
     let phrases = [
@@ -2842,7 +2894,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         "Compare drivers and teams with detailed graphs",
         "Modify car performance to your liking",
         "Fix game-breaking issues with ease",
-        "No installation required, works in your browser",
+        isDesktop ? "Edit your saves offline, directly from your game folder" : "No installation required, works in your browser",
         "Honda, for the love of god, give Alonso a good engine for once",
         "Discover hidden stats and secrets in your save files",
         "Create your own custom characters",
@@ -2906,7 +2958,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 export async function updateRateLimitsDisplay() {
   try {
-    const res = await fetch("/api/usage-today");
+    const res = await apiFetch("/api/usage-today");
     if (!res.ok) return;
 
     const { used, limit, percentage } = await res.json();
@@ -2993,18 +3045,23 @@ function populateRecentHandles(recents) {
         fileName.textContent = handle.name;
         fileName.addEventListener("click", async () => {
             const fileHandle = handle.handle;
-            const hasPermission = await verifyPermission(fileHandle, false);
-
-            if (!hasPermission) {
-                console.error("No permission to access the file:", handle.name);
+            let file;
+            try {
+                const hasPermission = await verifyPermission(fileHandle);
+                if (!hasPermission) {
+                    console.error("No permission to access the file:", handle.name);
+                    return;
+                }
+                file = await withTimeout(fileHandle.getFile(), 3000);
+            } catch (e) {
+                console.error("Could not open recent file:", handle.name, e);
+                new_update_notifications("Couldn't open this recent save. Drag and drop the file or select it manually.", "error");
                 return;
             }
-            const file = await fileHandle.getFile();
-            await saveHandleToRecents(fileHandle);
+            processSaveFile(file);
             handle.lastOpened = new Date();
             updateTimeLabel();
-            processSaveFile(file);
-
+            saveHandleToRecents(fileHandle).catch(e => console.error("Could not save file to recents:", e));
         });
 
         const lastOpened = document.createElement("span");
@@ -3039,10 +3096,18 @@ function populateRecentHandles(recents) {
     });
 }
 
+// File System Access calls can hang without ever resolving in some Chrome versions
+function withTimeout(promise, ms) {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("File System Access call timed out")), ms))
+    ]);
+}
+
 async function verifyPermission(fileHandle) {
     const options = { mode: 'read' };
 
-    if ((await fileHandle.queryPermission(options)) === 'granted') {
+    if ((await withTimeout(fileHandle.queryPermission(options), 3000)) === 'granted') {
         return true;
     }
 

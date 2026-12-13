@@ -1,4 +1,5 @@
 import { team_dict, logos_disc } from "./config";
+import { getCustomTeamLogo } from "./teamCustomization.js";
 import { Command } from "../backend/command.js";
 import { manage_stat_bar } from "./stats";
 import { attachHold, custom_team } from "./renderer.js";
@@ -44,8 +45,9 @@ function fillTeamHero(teamName) {
     const logoImg = document.querySelector("#teamHeroLogo");
     const logoMasked = document.querySelector("#teamHeroLogoMask");
     // McLaren's logo is a masked svg colored with the team color, like in Attributes
-    logoMasked.classList.toggle("d-none", teamCod !== "2");
-    logoImg.classList.toggle("d-none", teamCod === "2");
+    const masked = teamCod === "2" && !getCustomTeamLogo(teamCod);
+    logoMasked.classList.toggle("d-none", !masked);
+    logoImg.classList.toggle("d-none", masked);
     logoImg.src = logos_disc[teamCod];
 }
 
@@ -196,6 +198,7 @@ export function fillLevels(teamData) {
         let level = num % 10;
         let facilityID = Math.floor(num / 10);
         let facility = document.querySelector("#facility" + facilityID)
+        if (!facility) return;
         let indicator = facility.querySelector('.facility-level-indicator')
         
 
@@ -231,8 +234,13 @@ export function fillLevels(teamData) {
     document.querySelector("#confidenceInput").value = teamData[20]
     currYear = teamData[21]
     originalCostCap = Math.abs(teamData[19][0])
+    // F1 Manager 2022 has fewer pit crew stats: hide the panels the save doesn't have
+    document.querySelectorAll(".pit-crew-details .one-stat-panel").forEach(function (panel) {
+        panel.classList.toggle("d-none", !(panel.dataset.crewstat in teamData[22]));
+    })
     for (let key in teamData[22]) {
         let pitCrewStat = document.querySelector(`.pit-crew-details .one-stat-panel[data-crewStat='${key}']`);
+        if (!pitCrewStat) continue;
         let input = pitCrewStat.querySelector("input");
         let value = Math.round(teamData[22][key]);
         if (key === "38") {
@@ -395,6 +403,7 @@ export function gather_pit_crew() {
     let pitCrewStats = document.querySelectorAll(".pit-crew-details .one-stat-panel");
     let result = {};
     pitCrewStats.forEach(function (elem) {
+        if (elem.classList.contains("d-none")) return;
         let key = elem.dataset.crewstat;
         let value = elem.querySelector("input").value.split("%")[0];
         if (key === "38") {

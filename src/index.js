@@ -25,3 +25,10 @@ import './js/frontend/devTools.js';
 
 import './themes.css'
 import './styles.css';
+
+// Desktop app (Tauri): native save-folder integration. Not included in the web build.
+if (IS_DESKTOP) {
+    import('./js/desktop/desktopApp.js')
+        .then((desktop) => desktop.initDesktop())
+        .catch((error) => console.error('[Desktop] Failed to initialise:', error));
+}

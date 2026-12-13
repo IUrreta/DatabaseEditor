@@ -1,5 +1,5 @@
 import { queryDB, setMetaData, getMetadata } from "../dbManager.js";
-import { formatNamesSimple, fetchDriverOfTheDayCounts, fetchDriversStandings, fetchTeamsStandingsWithPoints, fetchTeamMateQualiRaceHeadToHead, fetchTeamSeasonPodiumsTotals, fetchTeamSeasonPolesTotals, fetchTeamSeasonWinsTotals, fetchEventsFrom, fetchPointsRegulations, fetchLastCompletedRaceId, createCustomDoDRankingTable, fetchCustomSeasonResultsPackage } from "./dbUtils.js";
+import { formatNamesSimple, fetchDriverOfTheDayCounts, fetchDriversStandings, fetchTeamsStandingsWithPoints, fetchTeamMateQualiRaceHeadToHead, fetchTeamSeasonPodiumsTotals, fetchTeamSeasonPolesTotals, fetchTeamSeasonWinsTotals, fetchEventsFrom, fetchPointsRegulations, fetchLastCompletedRaceId, createCustomDoDRankingTable, fetchCustomSeasonResultsPackage, fetchDriverCode } from "./dbUtils.js";
 import records from "../../../data/records.json";
 import { getGlobals } from "../commandGlobals.js";
 function idsToCsv(ids) {
@@ -618,7 +618,24 @@ export function fetchSeasonReviewData(year, formula = 1, isCurrentYear = true) {
     const driverOfTheDayCounts = fetchDriverOfTheDayCounts(year);
     const teamMateHeadToHead = fetchTeamMateQualiRaceHeadToHead(year);
 
+    // Three-letter codes (VER, LEC...) the Records Hub uses when a surname does not fit
+    const driverCodes = {};
+    const addCode = (id) => {
+        const driverId = Number(id);
+        if (!(driverId > 0) || driverId in driverCodes) return;
+        const code = fetchDriverCode(driverId);
+        if (code) driverCodes[driverId] = code;
+    };
+    (driversStandings || []).forEach((d) => addCode(d?.DriverID));
+    (teamMateHeadToHead || []).forEach((h) => { addCode(h?.driver1Id); addCode(h?.driver2Id); });
+    (podiumsRecords || []).forEach((r) => addCode(r?.id));
+    (driverOfTheDayCounts || []).forEach((d) => addCode(d?.id));
+    Object.values(qualifyingStageCounts || {}).forEach((list) => {
+        if (Array.isArray(list)) list.forEach((q) => addCode(q?.id));
+    });
+
     return {
+        driverCodes,
         year,
         formula,
         teamsStandings,

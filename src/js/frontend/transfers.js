@@ -43,7 +43,6 @@ let posInTeam;
 let modalType;
 let driverEditingID;
 let driverEditingName;
-let driverEditingOfficialDriver = false;
 let driver1;
 let driver2;
 let originalTeamId
@@ -51,9 +50,6 @@ export let currentSeason;
 let lineupsData = null;
 let lineupsSeasonType = "current";
 
-let juniorTeamIdActive = -1;
-let juniorTeamDrivers = [];
-let juniorContractDirty = false;
 
 export function setCurrentSeason(season) {
     currentSeason = season
@@ -530,14 +526,10 @@ function addIcon(div) {
  */
 function iconListener(icon) {
     icon.addEventListener("click", function () {
-        document.querySelector("#juniorContractDropdown").classList.remove("d-none")
-        document.querySelector("#contractPills").classList.remove("d-none")
         modalType = "edit"
         document.getElementById("contractModalTitle").innerText = icon.parentNode.parentNode.innerText.replace(/\n/g, ' ') + "'s";
         fetchContracts(icon.parentNode.parentNode)
         let space = icon.parentNode.parentNode.parentNode
-        //officialDriver = space has an id that ends with 1 or 2
-        driverEditingOfficialDriver = space.id.endsWith("1") || space.id.endsWith("2")
         if (space.classList.contains("driver-space") || space.classList.contains("affiliates-space") || (space.id === "free-drivers" && (f2_teams.includes(parseInt(icon.parentNode.parentNode.dataset.teamid)) || f3_teams.includes(parseInt(icon.parentNode.parentNode.dataset.teamid))))) {
             manage_modal_driver_staff("driver")
         }
@@ -732,63 +724,7 @@ export function manage_modal(info) {
         })
     }
 
-    buildJuniorTeamDropdown();
-
-    const juniorPill = document.querySelector(".contract-category.junior-contract");
-    if (info[2] !== null) {
-        document.getElementById("contractPills").classList.remove("d-none");
-        juniorPill?.classList.remove("d-none");
-
-        const juniorTeamId = Number(info[2][6]);
-        const juniorButton = document.getElementById("juniorTeamContractButton");
-        const posInput = document.getElementById("juniorPosInTeam");
-        if (juniorButton) {
-            juniorTeamIdActive = juniorTeamId;
-            juniorContractDirty = false;
-            juniorButton.dataset.teamid = String(juniorTeamId);
-            const label = juniorButton.querySelector("span");
-            if (label) label.innerText = (combined_dict[juniorTeamId] || "Select junior team").toUpperCase();
-
-            setJuniorPosInputLimits(juniorTeamId);
-            if (posInput) {
-                const pos = Number(info[2][5]);
-                posInput.value = String(pos);
-            }
-
-            const listDiv = document.querySelector(".junior-team-drivers-list");
-            if (listDiv) listDiv.innerHTML = "<div class=\"modal-subtitle bold-font\">Loading drivers...</div>";
-            const command = new Command("juniorTeamDriversRequest", { teamID: juniorTeamId });
-            command.execute();
-        }
-    }
-    else {
-        juniorPill?.classList.remove("d-none");
-        juniorTeamIdActive = -1;
-        juniorTeamDrivers = [];
-        juniorContractDirty = false;
-        const juniorButton = document.getElementById("juniorTeamContractButton");
-        if (juniorButton) {
-            juniorButton.dataset.teamid = "-1";
-            const label = juniorButton.querySelector("span");
-            if (label) label.innerText = "Select junior team";
-        }
-        const posInput = document.getElementById("juniorPosInTeam");
-        if (posInput) {
-            posInput.min = "1";
-            posInput.max = "3";
-            posInput.value = "1";
-        }
-        const listDiv = document.querySelector(".junior-team-drivers-list");
-        if (listDiv) listDiv.innerHTML = "";
-    }
-
-    document.querySelectorAll(".contract-category").forEach(function (el) {
-        el.classList.remove("active");
-    });
-    document.querySelector(".contract-category.f1-contract")?.classList.add("active");
-    document.querySelector("#juniorContractDropdown")?.classList.add("d-none");
     document.querySelector("#currentContract")?.classList.remove("d-none");
-    document.querySelector(".junior-contract-info")?.classList.add("d-none");
     document.querySelector("#currentContractOptions")?.classList.remove("d-none");
 
     if (info[1] === null) {
@@ -800,223 +736,7 @@ export function manage_modal(info) {
         document.querySelector("#futureContractTitle")?.classList.remove("d-none");
         document.querySelector("#futureContractOptions")?.classList.remove("d-none");
     }
-
-    if (driverEditingOfficialDriver || !info[3]) { //if its an official driver or is a staff member, hide junior pill
-        juniorPill?.classList.add("d-none");
-    }
-    else{
-        juniorPill?.classList.remove("d-none");
-    }
-
 }
-
-function getJuniorMaxCars(teamId) {
-    if (f2_teams.includes(teamId)) return 2;
-    if (f3_teams.includes(teamId)) return 3;
-    if (teamId >= 11 && teamId <= 21) return 2;
-    if (teamId >= 22 && teamId <= 31) return 3;
-    return 2;
-}
-
-function setJuniorPosInputLimits(teamId) {
-    const input = document.getElementById("juniorPosInTeam");
-    if (!input) return;
-
-    const maxCars = getJuniorMaxCars(teamId);
-    input.min = "1";
-    input.max = String(maxCars);
-
-    const current = Number(input.value || 1);
-    input.value = String(Math.min(maxCars, Math.max(1, current)));
-}
-
-function renderJuniorDriversList() {
-    const listDiv = document.querySelector(".junior-team-drivers-list");
-    if (!listDiv) return;
-
-    const maxCars = getJuniorMaxCars(juniorTeamIdActive);
-    const input = document.getElementById("juniorPosInTeam");
-    const selectedPos = Math.min(maxCars, Math.max(1, Number(input?.value || 1)));
-
-    const driversByPos = new Map();
-    (juniorTeamDrivers || []).forEach((d) => {
-        const pos = Number(d?.posInTeam);
-        driversByPos.set(pos, d?.name || "Free driver");
-    });
-
-    listDiv.innerHTML = "";
-
-    for (let pos = 1; pos <= maxCars; pos++) {
-        const row = document.createElement("div");
-        row.className = "junior-driver-row";
-
-        const left = document.createElement("div");
-        left.className = "junior-driver-left";
-
-        const car = document.createElement("div");
-        car.className = "junior-driver-car";
-        car.innerText = `CAR ${pos}`;
-
-        const name = document.createElement("div");
-        name.className = "junior-driver-name";
-        name.innerText = driversByPos.get(pos) || "Free driver";
-
-        left.appendChild(car);
-        left.appendChild(name);
-
-        const right = document.createElement("div");
-        right.className = "junior-driver-right";
-        if (pos === selectedPos) {
-            const tag = document.createElement("div");
-            tag.className = "junior-replacing-tag";
-            tag.innerText = "< Replacing";
-            right.appendChild(tag);
-        }
-
-        row.appendChild(left);
-        row.appendChild(right);
-        listDiv.appendChild(row);
-    }
-}
-
-function buildJuniorTeamDropdown() {
-    const menu = document.getElementById("juniorTeamContractMenu");
-    if (!menu) return;
-
-    menu.innerHTML = "";
-
-    const juniorIds = Object.keys(combined_dict)
-        .map((k) => Number(k))
-        .filter((id) => id >= 11 && id <= 31)
-        .sort((a, b) => a - b);
-
-    juniorIds.forEach((teamId) => {
-        const item = document.createElement("a");
-        item.className = "redesigned-dropdown-item bold-font";
-        item.style.cursor = "pointer";
-        item.dataset.teamid = String(teamId);
-
-        const logoWrap = document.createElement("div");
-        logoWrap.className = "team-menu-logo";
-
-        const logo = document.createElement("img");
-        logo.src = logos_disc[teamId] || "";
-        logo.alt = combined_dict[teamId] || `Team ${teamId}`;
-        logo.className = "team-menu-junior-generic";
-        logoWrap.appendChild(logo);
-
-        const nameWrap = document.createElement("div");
-        nameWrap.className = "team-menu-name";
-        nameWrap.innerText = (combined_dict[teamId] || `Team ${teamId}`).toUpperCase();
-
-        item.appendChild(logoWrap);
-        item.appendChild(nameWrap);
-        menu.appendChild(item);
-    });
-
-    menu.querySelectorAll("a").forEach(function (elem) {
-        elem.addEventListener("click", function () {
-            const teamId = Number(elem.dataset.teamid);
-            const button = document.getElementById("juniorTeamContractButton");
-            const label = button?.querySelector("span");
-            if (label) label.innerText = elem.querySelector(".team-menu-name")?.innerText || "Select junior team";
-            if (button) button.dataset.teamid = String(teamId);
-
-            juniorTeamIdActive = teamId;
-            setJuniorPosInputLimits(teamId);
-            juniorTeamDrivers = [];
-            juniorContractDirty = true;
-            document.querySelector(".junior-contract-info")?.classList.remove("d-none");
-
-            const listDiv = document.querySelector(".junior-team-drivers-list");
-            if (listDiv) listDiv.innerHTML = "<div class=\"modal-subtitle bold-font\">Loading drivers...</div>";
-
-            const command = new Command("juniorTeamDriversRequest", { teamID: teamId });
-            command.execute();
-        });
-    });
-
-    const posInput = document.getElementById("juniorPosInTeam");
-    if (posInput && posInput.dataset.listenerAttached !== "1") {
-        posInput.dataset.listenerAttached = "1";
-        posInput.addEventListener("input", function () {
-            if (juniorTeamIdActive !== -1) setJuniorPosInputLimits(juniorTeamIdActive);
-            juniorContractDirty = true;
-            renderJuniorDriversList();
-        });
-
-        const wrapper = posInput.closest(".input-and-buttons");
-        const plusBtn = wrapper?.querySelector(".bi-chevron-down");
-        const minusBtn = wrapper?.querySelector(".bi-chevron-up");
-
-        const wrapStep = (delta) => {
-            const max = Number(posInput.max || 1);
-            const min = Number(posInput.min || 1);
-            const cur = Number(posInput.value || min);
-            const normalized = cur;
-
-            let next = normalized + delta;
-            if (next > max) next = min;
-            if (next < min) next = max;
-
-            posInput.value = String(next);
-            posInput.dispatchEvent(new Event("input", { bubbles: true }));
-        };
-
-        plusBtn?.addEventListener("click", function () {
-            wrapStep(1);
-        });
-        minusBtn?.addEventListener("click", function () {
-            wrapStep(-1);
-        });
-    }
-}
-
-export function loadJuniorTeamDrivers(payload) {
-    const listDiv = document.querySelector(".junior-team-drivers-list");
-    if (!listDiv) return;
-
-    const teamId = Number(payload?.teamID);
-    juniorTeamIdActive = teamId;
-    setJuniorPosInputLimits(teamId);
-
-    juniorTeamDrivers = Array.isArray(payload?.driverNames) ? payload.driverNames : [];
-    renderJuniorDriversList();
-}
-
-
-document.querySelectorAll(".contract-category").forEach(function (elem) {
-    elem.addEventListener("click", function () {
-        document.querySelectorAll(".contract-category").forEach(function (el) {
-            el.classList.remove("active")
-        })
-        elem.classList.add("active");
-        let category = elem.dataset.category;
-        if (category === "junior") {
-            document.querySelector("#currentContractOptions").classList.add("d-none")
-            // document.querySelector("#futureContractTitle").classList.add("d-none")
-            // document.querySelector("#futureContractOptions").classList.add("d-none")
-            document.querySelector(".add-contract").classList.add("d-none")
-            document.querySelector("#juniorContractDropdown").classList.remove("d-none")
-            document.querySelector("#currentContract").classList.add("d-none")
-            const selectedTeamId = Number(document.getElementById("juniorTeamContractButton")?.dataset.teamid || -1);
-            if (selectedTeamId === -1) {
-                document.querySelector(".junior-contract-info").classList.add("d-none")
-            } else {
-                document.querySelector(".junior-contract-info").classList.remove("d-none")
-            }
-        }
-        else{
-            document.querySelector("#currentContractOptions").classList.remove("d-none")
-            // document.querySelector("#futureContractTitle").classList.remove("d-none")
-            // document.querySelector("#futureContractOptions").classList.remove("d-none")
-            document.querySelector("#juniorContractDropdown").classList.add("d-none")
-            document.querySelector("#currentContract").classList.remove("d-none")
-            document.querySelector(".add-contract").classList.remove("d-none")
-            document.querySelector(".junior-contract-info").classList.add("d-none")
-        }
-    })
-})
 
 /**
  * Listener for the team menu buttons
@@ -1213,7 +933,6 @@ function setupContractModalButtons() {
         const plusBtn = wrapper.querySelector(".bi-plus");
         const minusBtn = wrapper.querySelector(".bi-dash");
         if (!input || !plusBtn || !minusBtn) return;
-        if (input.id === "juniorPosInTeam") return;
         if (input.id === "posInTeamFuture") {
             setupPosInTeamFutureControls(input, plusBtn, minusBtn);
             return;
@@ -1267,24 +986,6 @@ function manageDrivers(...divs) {
  * Event listener for the confirm button from the modal
  */
 document.getElementById("confirmButton").addEventListener('click', function () {
-    const juniorActive = document.querySelector(".contract-category.junior-contract")?.classList.contains("active");
-    if (juniorActive) {
-        if (juniorContractDirty) {
-            juniorContractDirty = false;
-        }
-        let data = {
-            driverID: driverEditingID,
-            driver: driverEditingName,
-            team: combined_dict[juniorTeamIdActive] || "",
-            teamID: juniorTeamIdActive,
-            posInTeam: document.getElementById("juniorPosInTeam").value
-        }
-        const command = new Command("juniorTransfer", data);
-        command.execute();
-        modalType = "";
-        setTimeout(clearModal, 500);
-        return;
-    }
     if (modalType === "hire") {
         if (((f2_teams.includes(originalTeamId) | f3_teams.includes(originalTeamId)) && !destinationParent.classList.contains("affiliates-space")) | originalParent.className === "driver-space" | originalParent.classList.contains("affiliates-space") | originalParent.className === "staff-space") {
             signDriver("fireandhire")
@@ -1365,14 +1066,15 @@ function editContract() {
         posInTeam: futureValues[5]
     }
 
+    // Only free drivers show the future-team badge
+    let driverDiv = document.querySelector('.free-driver[data-driverid="' + driverEditingID + '"]')
+    if (!driverDiv) return;
     if (future_team !== "-1") {
-        let driverDiv = document.querySelector('.free-driver[data-driverid="' + driverEditingID + '"]')
         add_future_team_noti(driverDiv, teamInfo)
         driverDiv.dataset.futureteam = future_team
     }
     else {
-        let driverDiv = document.querySelector('.free-driver[data-driverid="' + driverEditingID + '"]')
-        driverDiv.querySelector(".future-contract-noti").remove()
+        driverDiv.querySelector(".future-contract-noti")?.remove()
         driverDiv.dataset.futureteam = -1
     }
 }
@@ -2047,8 +1749,6 @@ function hire_modal_standars() {
     document.querySelector(".add-contract").classList.add("d-none")
     document.querySelector("#futureContractTitle").classList.add("d-none")
     document.querySelector("#futureContractOptions").classList.add("d-none")
-    document.querySelector("#juniorContractDropdown").classList.add("d-none")
-    document.querySelector("#contractPills").classList.add("d-none")
     document.getElementById("currentContract").innerText = getUpdatedName(inverted_dict[teamDestiniy]).toUpperCase()
     document.getElementById("currentContract").className = "team-contract engine-" + team_dict[inverted_dict[teamDestiniy]]
 }

@@ -165,6 +165,23 @@ export function fetchCountryLocaleWithFace(codeRaw, genderRaw = null, typeStaffR
   return response;
 }
 
+/**
+ * INSERT that leaves out the columns this save's table doesn't have. F1 Manager 23 lacks a few
+ * 2024 columns (mentality, marketability targets, custom team flag); all of them have defaults
+ * in 2024, and the 23 tables give defaults to their own extra columns.
+ */
+function insertExistingColumns(table, row) {
+  const existing = new Set(
+    (queryDB(`PRAGMA table_info(${table})`, [], "allRows") || []).map(col => String(col[1]).toLowerCase())
+  );
+  const columns = Object.keys(row).filter(col => existing.has(col.toLowerCase()));
+  queryDB(
+    `INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`,
+    columns.map(col => row[col]),
+    "run"
+  );
+}
+
 export function createStaffBasicData(data) {
   const staffId = queryDB(`
     SELECT MAX(StaffID) + 1
@@ -174,24 +191,21 @@ export function createStaffBasicData(data) {
   const lastName = `[STRING_LITERAL:Value=|${data.lastName}|]`;
   const { dob, dobIso } = buildDobFromAge(data.age);
 
-  queryDB(`
-    INSERT INTO Staff_BasicData (
-      StaffID,
-      FirstName,
-      LastName,
-      CountryID,
-      DOB,
-      DOB_ISO,
-      Gender,
-      IsGeneratedStaff,
-      PhotoDay,
-      FaceType,
-      FaceIndex,
-      AgeType,
-      IsGeneratedForCustomTeam
-    )
-    VALUES (?, ?, ?, ?, ?, ?, ?, 1, 45340, ?, ?, ?, 0)
-  `, [staffId, firstName, lastName, data.countryId, dob, dobIso, data.gender, data.faceType, data.faceIndex, data.ageType], "run");
+  insertExistingColumns("Staff_BasicData", {
+    StaffID: staffId,
+    FirstName: firstName,
+    LastName: lastName,
+    CountryID: data.countryId,
+    DOB: dob,
+    DOB_ISO: dobIso,
+    Gender: data.gender,
+    IsGeneratedStaff: 1,
+    PhotoDay: 45340,
+    FaceType: data.faceType,
+    FaceIndex: data.faceIndex,
+    AgeType: data.ageType,
+    IsGeneratedForCustomTeam: 0,
+  });
 
   return {
     draftId: data.draftId,
@@ -202,23 +216,20 @@ export function createStaffBasicData(data) {
 }
 
 export function createStaffGameData(data, staffId) {
-  queryDB(`
-    INSERT INTO Staff_GameData (
-      StaffID,
-      StaffType,
-      RetirementAge,
-      Retired,
-      PermaTraitSpawnBoost,
-      BestTeamFormula,
-      BestF1PosInTeamSinceGameStart,
-      DevelopmentPlan,
-      ExpectedRankForTeam,
-      AchievementScore,
-      ExpectedQualityScore,
-      ExpectedTimeScore
-    )
-    VALUES (?, ?, ?, ?, 0, NULL, 2, 0, 5, 0, 0, 0)
-  `, [staffId, data.typeStaff, data.retirementAge, data.isRetired], "run");
+  insertExistingColumns("Staff_GameData", {
+    StaffID: staffId,
+    StaffType: data.typeStaff,
+    RetirementAge: data.retirementAge,
+    Retired: data.isRetired,
+    PermaTraitSpawnBoost: 0,
+    BestTeamFormula: null,
+    BestF1PosInTeamSinceGameStart: 2,
+    DevelopmentPlan: 0,
+    ExpectedRankForTeam: 5,
+    AchievementScore: 0,
+    ExpectedQualityScore: 0,
+    ExpectedTimeScore: 0,
+  });
 }
 
 export function createStaffDriverData(data, staffId) {
@@ -227,40 +238,34 @@ export function createStaffDriverData(data, staffId) {
   const aggression = statsParams[10];
   const driverCode = `[STRING_LITERAL:Value=|${data.driverCode}|]`;
 
-  queryDB(`
-    INSERT INTO Staff_DriverData (
-      StaffID,
-      Improvability,
-      Aggression,
-      DriverCode,
-      WantsChampionDriverNumber,
-      LastKnownDriverNumber,
-      AssignedCarNumber,
-      HasSuperLicense,
-      HasWonF2,
-      HasWonF3,
-      HasRacedEnoughToJoinF1,
-      PerformanceEvaluationDay,
-      Marketability,
-      TargetMarketability,
-      FeederSeriesAssignedCarNumber
-    )
-    VALUES (?, ?, ?, ?, ?, NULL, NULL, 1, NULL, NULL, 1, NULL, ?, ?, NULL)
-  `, [staffId, improvability, aggression, driverCode, data.wantsChampionDriverNumber, data.marketability, data.marketability], "run");
+  insertExistingColumns("Staff_DriverData", {
+    StaffID: staffId,
+    Improvability: improvability,
+    Aggression: aggression,
+    DriverCode: driverCode,
+    WantsChampionDriverNumber: data.wantsChampionDriverNumber,
+    LastKnownDriverNumber: null,
+    AssignedCarNumber: null,
+    HasSuperLicense: 1,
+    HasWonF2: null,
+    HasWonF3: null,
+    HasRacedEnoughToJoinF1: 1,
+    PerformanceEvaluationDay: null,
+    Marketability: data.marketability,
+    TargetMarketability: data.marketability,
+    FeederSeriesAssignedCarNumber: null,
+  });
 }
 
 export function createStaffState(staffId) {
-  queryDB(`
-    INSERT INTO Staff_State (
-      StaffID,
-      UnspentXP,
-      XPGainedLastRace,
-      XPGainedLastWeek,
-      Mentality,
-      MentalityOpinion
-    )
-    VALUES (?, 0, 0, 0, 50, 2)
-  `, [staffId], "run");
+  insertExistingColumns("Staff_State", {
+    StaffID: staffId,
+    UnspentXP: 0,
+    XPGainedLastRace: 0,
+    XPGainedLastWeek: 0,
+    Mentality: 50,
+    MentalityOpinion: 2,
+  });
 }
 
 export function createStaffPerformanceStats(data, staffId) {

@@ -66,7 +66,8 @@ body.og-theme .footer {
   bottom: 0;
   left: 0;
   width: 100%;
-  background-color: transparent;
+  /* Opaque, so a page that scrolls (short windows) never shows its content through the footer */
+  background-color: var(--background);
   color: var(--dark-text);
   text-align: center;
   padding: 5px 0;
@@ -568,28 +569,34 @@ patreon-button:active .patreon-button-text {
   transform: translateY(-50%);
 }
 
+.twenty-two,
 .twenty-three,
 .twenty-four {
+  --year-accent: var(--new-secondary);
   color: var(--dark-text);
   transition: color 0.15s, border-color 0.15s;
   width: 50px;
   position: relative;
 }
 
-.twenty-three::before {
-  content: "";
-  display: block;
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  background: radial-gradient(circle at 100% 180%, var(--new-secondary), transparent 70%);
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: -1;
+.twenty-two {
+  --year-accent: #e5484d;
+  border-right: 1px solid var(--dark-text);
 }
 
+.twenty-three {
+  border-left: 1px solid var(--dark-text);
+  border-right: 1px solid var(--dark-text);
+}
+
+.twenty-four {
+  --year-accent: var(--new-primary);
+  border-left: 1px solid var(--dark-text);
+}
+
+/* Glow from below, leaning towards the middle of the selector */
+.twenty-two::before,
+.twenty-three::before,
 .twenty-four::before {
   content: "";
   display: block;
@@ -598,41 +605,47 @@ patreon-button:active .patreon-button-text {
   position: absolute;
   top: 0;
   left: 0;
-  background: radial-gradient(circle at 0% 180%, var(--new-primary), transparent 70%);
+  background: radial-gradient(circle at 100% 180%, var(--year-accent), transparent 70%);
   opacity: 0;
   transition: opacity 0.15s;
   z-index: -1;
 }
 
-.twenty-three {
-  border-right: 1px solid var(--dark-text);
+.twenty-three::before {
+  background: radial-gradient(ellipse 85% 130% at 50% 150%, var(--year-accent), transparent 100%);
 }
 
-.twenty-four {
-  border-left: 1px solid var(--dark-text);
+.twenty-four::before {
+  background: radial-gradient(circle at 0% 180%, var(--year-accent), transparent 70%);
 }
 
-.twenty-three.activated {
-  color: var(--text-general);
-  border-color: var(--new-secondary);
-}
-
+.twenty-two.activated,
+.twenty-three.activated,
 .twenty-four.activated {
   color: var(--text-general);
-  border-color: var(--new-primary);
+  border-color: var(--year-accent);
 }
 
-.twenty-three.activated::before {
+.twenty-two.activated::before,
+.twenty-three.activated::before,
+.twenty-four.activated::before {
   opacity: 1;
 }
 
-.twenty-four.activated .front-gradient,
-.twenty-three.activated .front-gradient {
+.twenty-two.activated .front-gradient,
+.twenty-three.activated .front-gradient,
+.twenty-four.activated .front-gradient {
   text-shadow: 0 0 5px black;
 }
 
-.twenty-four.activated::before {
-  opacity: 1;
+/* Features F1 Manager 2022 saves don't support */
+body.game-22 .game22-hidden,
+body.game-22 .race-series-badges {
+  display: none !important;
+}
+
+body.game-22 .lower-race .form-check {
+  visibility: hidden;
 }
 
 .socials a:hover,
@@ -690,6 +703,36 @@ patreon-button:active .patreon-button-text {
 
 .status:has(.footer-notification.show) .version-panel {
   border-left: 2px solid var(--separator);
+}
+
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+  background-color: var(--background);
+  z-index: 3;
+  color: var(--positive-general);
+  cursor: default;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.connection-status.offline {
+  color: var(--negative-general);
+}
+
+.connection-status.checking {
+  color: var(--dark-text);
+}
+
+.connection-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background-color: color-mix(in srgb, currentColor 35%, transparent);
+  flex-shrink: 0;
 }
 
 .footer-notification {
@@ -1481,7 +1524,6 @@ input[type="checkbox"]:focus {
 .news-article::-webkit-scrollbar,
 .main-second-viewer::-webkit-scrollbar,
 .news-edit-textarea::-webkit-scrollbar,
-#juniorTeamContractMenu::-webkit-scrollbar,
 .poles-comparison::-webkit-scrollbar,
 .q3-comparison::-webkit-scrollbar,
 .q2-comparison::-webkit-scrollbar,
@@ -1495,7 +1537,10 @@ input[type="checkbox"]:focus {
 .script-view::-webkit-scrollbar,
 #yearMenu::-webkit-scrollbar,
 #recordsSeasonExportMenu::-webkit-scrollbar,
-#regulations .regulations-table-body::-webkit-scrollbar {
+#regulations .regulations-table-body::-webkit-scrollbar,
+.bento-split-list.single-column::-webkit-scrollbar,
+.player-nationality-menu::-webkit-scrollbar,
+.main-editStats-section::-webkit-scrollbar {
   width: 4px;
 }
 
@@ -1514,7 +1559,6 @@ input[type="checkbox"]:focus {
 .news-article::-webkit-scrollbar-thumb,
 .main-second-viewer::-webkit-scrollbar-thumb,
 .news-edit-textarea::-webkit-scrollbar-thumb,
-#juniorTeamContractMenu::-webkit-scrollbar-thumb,
 .poles-comparison::-webkit-scrollbar-thumb,
 .q3-comparison::-webkit-scrollbar-thumb,
 .q2-comparison::-webkit-scrollbar-thumb,
@@ -1528,7 +1572,10 @@ input[type="checkbox"]:focus {
 .script-view::-webkit-scrollbar-thumb,
 #yearMenu::-webkit-scrollbar-thumb,
 #recordsSeasonExportMenu::-webkit-scrollbar-thumb,
-#regulations .regulations-table-body::-webkit-scrollbar-thumb {
+#regulations .regulations-table-body::-webkit-scrollbar-thumb,
+.bento-split-list.single-column::-webkit-scrollbar-thumb,
+.player-nationality-menu::-webkit-scrollbar-thumb,
+.main-editStats-section::-webkit-scrollbar-thumb {
   background-color: var(--white-general);
   border-radius: 3px;
 }
@@ -1548,7 +1595,6 @@ input[type="checkbox"]:focus {
 .news-article::-webkit-scrollbar-thumb:hover,
 .main-second-viewer::-webkit-scrollbar-thumb:hover,
 .news-edit-textarea::-webkit-scrollbar-thumb:hover,
-#juniorTeamContractMenu::-webkit-scrollbar-thumb:hover,
 .poles-comparison::-webkit-scrollbar-thumb:hover,
 .q3-comparison::-webkit-scrollbar-thumb:hover,
 .q2-comparison::-webkit-scrollbar-thumb:hover,
@@ -1562,7 +1608,10 @@ input[type="checkbox"]:focus {
 .script-view::-webkit-scrollbar-thumb:hover,
 #yearMenu::-webkit-scrollbar-thumb:hover,
 #recordsSeasonExportMenu::-webkit-scrollbar-thumb:hover,
-#regulations .regulations-table-body::-webkit-scrollbar-thumb:hover {
+#regulations .regulations-table-body::-webkit-scrollbar-thumb:hover,
+.bento-split-list.single-column::-webkit-scrollbar-thumb:hover,
+.player-nationality-menu::-webkit-scrollbar-thumb:hover,
+.main-editStats-section::-webkit-scrollbar-thumb:hover {
   background-color: var(--scrollbar-hover);
 }
 
@@ -2105,8 +2154,6 @@ input.comparing-tag {
   max-height: 320px;
   overflow: auto;
   max-width: 200px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general) transparent;
 }
 
 .redesigned-dropdown-item.nationality-item {
@@ -3282,6 +3329,17 @@ body.mclaren-theme .background {
   height: 91vh;
 }
 
+/* A view starts 56px from the top (navbar) and must end where the footer (34px) starts, so on
+   short windows its last rows can be scrolled into view instead of staying under the footer.
+   On tall windows 90vh is already shorter than this, so nothing changes there. */
+.script-view {
+  max-height: calc(100vh - 56px - 34px);
+}
+
+#season_mods.script-view {
+  max-height: none;
+}
+
 .script-view {
   display: flex;
   width: 100%;
@@ -3387,6 +3445,15 @@ body.mclaren-theme .background {
 .footer.hidden {
   opacity: 0;
   pointer-events: none;
+}
+
+.footer.hidden:has(.footer-notification.show),
+.footer.hidden:has(.connection-status:not(.d-none)) {
+  opacity: 1;
+}
+
+.footer.hidden:has(.connection-status:not(.d-none)) :is(.save-info, .version-panel, .status-info) {
+  visibility: hidden;
 }
 
 .general-config {
@@ -6433,8 +6500,6 @@ body.light-theme .flag-header img {
   color: var(--white-general);
   height: 660px;
   border-radius: 10px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general);
   box-shadow: var(--shadow-s);
   margin-right: 14px;
   overflow-x: hidden;
@@ -6442,26 +6507,16 @@ body.light-theme .flag-header img {
 
 .staff-list::-webkit-scrollbar,
 .news-grid::-webkit-scrollbar,
-.records-list::-webkit-scrollbar,
-#juniorTeamContractMenu::-webkit-scrollbar{
+.records-list::-webkit-scrollbar{
   width: 4px;
 }
 
 .staff-list::-webkit-scrollbar-thumb,
 .news-grid::-webkit-scrollbar-thumb,
 .records-list::-webkit-scrollbar-thumb,
-#juniorTeamContractMenu::-webkit-scrollbar-thumb{
-  background-color: var(--white-general);
-  border-radius: 3px;
-}
-
 .staff-list::-webkit-scrollbar-thumb:hover,
 .news-grid::-webkit-scrollbar-thumb:hover,
 .records-list::-webkit-scrollbar-thumb:hover,
-#juniorTeamContractMenu::-webkit-scrollbar-thumb:hover {
-  background-color: var(--scrollbar-hover);
-}
-
 .staff-list {
   overflow-y: auto;
   height: 610px;
@@ -10065,11 +10120,6 @@ body.og-theme .records-list {
   cursor: default !important;
 }
 
-#sessionResultsGpList {
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general) transparent;
-}
-
 .session-results-scroll .redesigned-dropdown-item {
   min-width: 220px;
 }
@@ -10579,45 +10629,6 @@ body.og-theme .records-list {
   height: 42px;
   display: flex;
   align-items: center;
-}
-
-.team-menu-junior-generic {
-  width: 50px;
-  height: 42px;
-  object-fit: contain;
-}
-
-.junior-driver-row {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-  padding: 4px 0;
-}
-
-#juniorPosInTeam{
-  width: 30px !important;
-}
-
-.junior-driver-left {
-  display: flex;
-  gap: 10px;
-  align-items: baseline;
-}
-
-.junior-driver-car {
-  color: var(--text-general);
-  opacity: 0.75;
-  font-size: 12px;
-  min-width: 52px;
-}
-
-.junior-driver-name {
-  color: var(--text-general);
-}
-
-.junior-replacing-tag {
-  color: var(--new-primary);
-  font-weight: 700;
 }
 
 .team-menu-aston {
@@ -14288,8 +14299,11 @@ body:has(#modpill.active):has(#mods2025View:not(.d-none)) .version-panel{
   background-color: #0F1D1D;
 }
 
-body:has(#modpill.active) .tech-grid,
-body:has(#modpill.active) .glow-spot {
+body:has(#modpill.active):has(#mods2025View:not(.d-none)) .footer {
+  background-color: transparent;
+}
+
+body:has(#modpill.active) .editor-texture {
   display: none;
 }
 
@@ -17429,8 +17443,6 @@ body.default-theme .news-article-date {
   width: 100%;
   max-height: 280px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general) transparent;
 }
 
 .player-nationality-menu .redesigned-dropdown-item {
@@ -18086,52 +18098,59 @@ p.news-error-api-key {
   border: 1px solid var(--random-general);
 }
 
-.tech-grid {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
+.editor-texture {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
-  background-size: 40px 40px;
-  background-image: linear-gradient(to right, var(--tech-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--tech-grid-line) 1px, transparent 1px);
-  mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
-  -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
+  opacity: .4;
 }
 
-.tech-grid::after {
+/* Rotate the lines and their highlights together so they stay aligned at every size. */
+.texture-lines {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(86.61vw + 50vh);
+  height: calc(50vw + 86.61vh);
+  transform: translate(-50%, -50%) rotate(30deg);
+  background: repeating-linear-gradient(to right,
+    transparent 0 11px, color-mix(in srgb, var(--new-primary) 3%, transparent) 11px 12px);
+}
+
+.texture-lines::before,
+.texture-lines::after {
   content: "";
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-size: inherit;
-  background-image: linear-gradient(to right, var(--tech-grid-highlight-color) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--tech-grid-highlight-color) 1px, transparent 1px);
-  opacity: var(--tech-grid-highlight-opacity);
-  mask-image: radial-gradient(circle var(--tech-grid-highlight-radius) at var(--glow-x) var(--glow-y), rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0) 70%);
-  -webkit-mask-image: radial-gradient(circle var(--tech-grid-highlight-radius) at var(--glow-x) var(--glow-y), rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0) 70%);
-}
-
-.glow-spot {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 600px;
-  height: 600px;
+  inset: -312px 0 0;
   background-color: var(--new-primary);
-  border-radius: 50%;
-  filter: blur(120px);
-  opacity: 0.1;
-  z-index: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='312'%3E%3Cpath stroke='black' stroke-width='2' d='M71.5 32v14M299.5 75v36M311.5 78v16M155.5 175v24'/%3E%3C/svg%3E");
+  opacity: .1;
 }
 
-.glow-spot--off {
-  opacity: 0;
+.texture-lines::after {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='312'%3E%3Cpath stroke='black' stroke-width='2' d='M419.5 215v12M47.5 274v8M335.5 256v20'/%3E%3C/svg%3E");
+  opacity: .13;
+}
+
+body:has(#blockDiv:not(.disappear)) .editor-texture {
+  opacity: 1;
+}
+
+/* Always moving (landing and editor alike). It only animates transform on two layers, which
+   the GPU composites without repainting or relayout, so it costs next to nothing. */
+@media (prefers-reduced-motion: no-preference) {
+  .texture-lines::before {
+    animation: texture-slide 24s linear infinite;
+  }
+
+  .texture-lines::after {
+    animation: texture-slide 11s linear infinite;
+  }
+}
+
+@keyframes texture-slide {
+  to { transform: translateY(312px); }
 }
 
 /* --- UTILIDADES TEXTO --- */
@@ -18221,63 +18240,67 @@ p.news-error-api-key {
 }
 
 .hero-version {
-  position: relative;
-  margin-top: 0.75rem;
-  padding-bottom: 2px;
-  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 1rem 0 .65rem;
+  padding: .25rem .65rem;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
   color: var(--text-secondary);
-  cursor: pointer;
-  transition: color 0.15s;
+  font-size: 1.05rem;
+  transition: background-color .18s, color .18s;
 }
 
-.hero-version::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background-color: currentColor;
-  transition: width 0.35s ease-out;
-  pointer-events: none;
+.hero-version i {
+  font-size: .75rem;
+  transition: transform .18s;
 }
 
-.hero-version:hover {
-  color: var(--text-general);
+.hero-version:is(:hover, :focus-visible) {
+  color: var(--new-primary);
+  background-color: color-mix(in srgb, var(--new-primary) 10%, transparent);
 }
 
-.hero-version:hover::after {
-  width: 100%;
+.hero-version:is(:hover, :focus-visible) i {
+  transform: translate(2px, -2px);
 }
 
 .hero-title {
-  font-size: 3rem;
-  /* fallback mobile */
+  position: relative;
+  font-size: min(5.5rem, 9.5vw);
   font-weight: 900;
   white-space: nowrap;
   text-transform: uppercase;
-  line-height: 0.9;
-  text-shadow: 0 0 40px rgba(200, 158, 252, 0.2);
+  line-height: .9;
   color: var(--hero-title);
-  margin-bottom: 1.5rem;
+  margin: 0;
   text-align: center;
   font-family: 'Formula1Dark';
 }
 
-@media (min-width: 768px) {
-  .hero-title {
-    font-size: 5.5rem;
-  }
+.hero-platform {
+  display: inline-block;
+  width: 0;
+  text-align: left;
+  text-indent: .55em;
+  vertical-align: baseline;
+  font: 700 .21em/1 'Formula1Bold';
+  color: var(--text-secondary);
+  letter-spacing: .04em;
 }
 
 #statusTitle {
   color: var(--text-general) !important;
 }
 
-.gradient-text {
-  background: linear-gradient(135deg, var(--hero-title) 30%, var(--new-primary) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.hero-game {
+  display: block;
+  margin-top: .24em;
+  color: var(--new-primary);
+  font-size: .72em;
+  letter-spacing: .035em;
 }
 
 .hero-desc {
@@ -18392,7 +18415,7 @@ p.news-error-api-key {
 }
 
 /* --- GRAND CHELEM RACING PROMO --- */
-.gcr-promo {
+.landing-promos {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -18401,6 +18424,23 @@ p.news-error-api-key {
   width: 330px;
   height: fit-content;
   margin: auto 0;
+  display: grid;
+  gap: 16px;
+}
+
+.desktop-promo .gcr-promo-icon {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--new-primary) 14%, var(--elements));
+  color: var(--new-primary);
+  font-size: 28px;
+}
+
+.desktop-promo .bi-download {
+  margin-left: auto;
+}
+
+.gcr-promo {
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -18433,6 +18473,19 @@ p.news-error-api-key {
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+}
+
+.gcr-promo-badge {
+  align-self: flex-start;
+  margin-bottom: 3px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--positive-general);
+  background-color: color-mix(in srgb, var(--positive-general) 16%, transparent);
 }
 
 .gcr-promo-title {
@@ -18503,8 +18556,19 @@ p.news-error-api-key {
 }
 
 @media (max-width: 1200px) {
-  .gcr-promo {
+  #blockDiv {
+    overflow-y: auto;
+    justify-content: safe center;
+    padding-block: 36px;
+  }
+
+  #blockDiv > * {
+    flex-shrink: 0;
+  }
+
+  .landing-promos {
     position: static;
+    max-width: 95%;
     margin-top: 1.5rem;
   }
 }
@@ -18898,6 +18962,23 @@ p.news-error-api-key {
 .dropdown-global:has(.redesigned-dropdown.open) .redesigned-dropdown-menu {
   transform: translateY(0);
   pointer-events: auto;
+}
+
+/* Inside modals a closed menu is taken out of the layout: invisible but still there, it could
+   reach past the bottom of the modal and give the whole window a scrollbar. */
+.modal .dropdown-global:has(> .redesigned-dropdown:not(.open)) > .redesigned-dropdown-menu {
+  display: none;
+}
+
+.modal .dropdown-global > .redesigned-dropdown-menu {
+  transition: opacity 0.15s, transform 0.15s, display 0.15s allow-discrete;
+}
+
+@starting-style {
+  .modal .dropdown-global:has(> .redesigned-dropdown.open) > .redesigned-dropdown-menu {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
 }
 
 .performance-more-options > .redesigned-dropdown.open i {
@@ -19328,60 +19409,6 @@ p.news-error-api-key {
   font-size: 16px;
 }
 
-.junior-driver-right{
-  margin-left: 10px;
-}
-
-#juniorTeamContractMenu{
-  max-height: 300px;
-  min-width: 400px;
-  overflow-y: auto;
-}
-
-#juniorTeamContractMenu a{
-  font-size: 16px;
-  justify-content: flex-start;
-}
-
-.junior-team-drivers-list{
-  display: flex;
-  flex-direction: column;
-  margin-top: 10px;
-}
-
-.contract-categories{
-  display: flex;
-  flex-direction: row;
-  gap: 8px;
-  align-items: center;
-  margin-left: 10px;
-  flex-grow: 1;
-}
-
-.contract-categories .contract-category{
-  padding: 2px 5px;
-  border-radius: 5px;
-  background-color: transparent;
-  color: var(--text-tertiary);
-  font-size: 14px;
-  cursor: pointer;
-  transition: background-color 0.15s, color 0.15s;
-}
-
-.contract-categories .contract-category.active{
-  background-color: var(--new-primary-transparent);
-  color: var(--new-primary);
-}
-
-.contract-categories .contract-category:hover{
-  background-color: var(--new-primary-transparent);
-  color: var(--new-primary);
-}
-
-.contract-categories .contract-category:active{
-  transform: scale(0.96);
-}
-
 /* customizable snowflake styling */
 .snowflake {
   color: #fff;
@@ -19528,6 +19555,13 @@ p.news-error-api-key {
   align-items: baseline;
   transition: color 0.15s ease;
   gap: 5px;
+  white-space: nowrap;
+  min-width: 0;
+}
+.bento-title .bento-subtitle{
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bento-subtitle{
@@ -19588,6 +19622,12 @@ p.news-error-api-key {
   flex-grow: 1;
 }
 
+.bento-split-list .bento-standings-half{
+  /* Both halves share the card and shrink with it, so the right one never sticks out */
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .bento-split-list .bento-standings-half + .bento-standings-half{
   border-left: 2px solid var(--text-tertiary);
   transition: border-color 0.15s ease;
@@ -19633,8 +19673,57 @@ p.news-error-api-key {
 }
 
 .season-review-driver-name{
-  flex-grow: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-general);
+}
+
+/* Records Hub on narrow cards: surnames only (see fitSeasonReviewNames) */
+.bento-driver-standings.surnames-only .season-review-first-name{
+  display: none;
+}
+
+.bento-driver-standings.no-diff .season-review-driver-points.diff,
+.bento-team-standings.no-diff .season-review-team-points.diff{
+  display: none;
+}
+
+/* A two-column list too narrow for its names: one column that scrolls */
+.bento-split-list.single-column{
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.bento-split-list.single-column.scrolls{
+  padding-right: 6px;
+}
+
+.bento-split-list.single-column .bento-standings-half{
+  flex: 0 0 auto;
+  height: auto;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.bento-split-list.single-column .bento-standings-half + .bento-standings-half{
+  border-left: none;
+  padding-left: 0;
+  margin-top: 2px;
+}
+
+.bento-split-list.single-column .phantom-row{
+  display: none;
+}
+
+.bento-item.tight .season-review-comparison-row{
+  gap: 3px;
+  padding: 0 3px;
 }
 
 .season-review-driver-position{
@@ -19710,7 +19799,11 @@ p.news-error-api-key {
 }
 
 .season-review-team-name{
-  flex-grow: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-transform: uppercase;
   color: var(--text-general);
 }
@@ -19899,7 +19992,8 @@ p.news-error-api-key {
 }
 
 .season-review-comparison-name{
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -19938,7 +20032,8 @@ p.news-error-api-key {
 }
 
 .season-review-qualifying-name{
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -20010,7 +20105,8 @@ p.news-error-api-key {
 }
 
 .season-review-wins-name{
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -20043,13 +20139,7 @@ p.news-error-api-key {
 }
 
 .podiums-teams-list .season-review-wins-name,
-.poles-teams-list .season-review-wins-name,
-.item-8 .bento-split-list .season-review-wins-name{
-  max-width: 135px;
-}
-
-.item-7 .bento-split-list .season-review-wins-name,
-.item-9 .bento-split-list .season-review-wins-name{
+.poles-teams-list .season-review-wins-name{
   max-width: 135px;
 }
 
@@ -20533,6 +20623,32 @@ p.news-error-api-key {
   flex: 0 0 auto;
 }
 
+.session-results-dotd-choice {
+  cursor: pointer;
+  color: var(--dark-text);
+  background-color: var(--elements);
+  opacity: 0;
+  padding: 1px 8px;
+  border-radius: 5px;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.session-results-row:hover .session-results-dotd-choice {
+  opacity: 1;
+}
+
+.session-results-dotd-choice:hover {
+  opacity: 1 !important;
+  background-color: var(--elements-hover);
+  color: var(--text-general);
+}
+
+.session-results-dotd-choice.selected {
+  opacity: 1;
+  color: var(--positive-general);
+  background-color: color-mix(in srgb, var(--positive-general) 18%, var(--elements));
+}
+
 .session-results-nationality-flag{
   width: 24px;
   height: 16px;
@@ -20734,4 +20850,446 @@ p.news-error-api-key {
 #importRecordsSeasonsButton {
   display: block;
   margin: 10px 0 0 auto;
+}
+
+/* ---------------------------------------------------------------- desktop app */
+
+.desktop-saves .recents-list {
+  max-width: 760px;
+}
+
+.desktop-saves .recent-file {
+  gap: 6px;
+}
+
+.desktop-game-tag {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border: 1px solid var(--border-color, color-mix(in srgb, var(--text-muted) 40%, transparent));
+  border-radius: 4px;
+  padding: 0 4px;
+}
+
+.desktop-save-time {
+  cursor: default;
+  min-width: 0;
+}
+
+.desktop-save-time:hover {
+  color: var(--text-muted);
+  background-color: transparent;
+}
+
+.desktop-saves-empty {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.desktop-saves-actions {
+  display: flex;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.desktop-saves-action {
+  font-size: 13px;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 3px 6px;
+  border-radius: 5px;
+  transition: color 0.15s, background-color 0.15s;
+}
+
+.desktop-saves-action:hover {
+  color: var(--new-primary);
+  background-color: color-mix(in srgb, var(--new-primary) 15%, transparent);
+}
+
+.desktop-app .footer .socials {
+  max-width: calc(50% - 85px);
+  align-items: center;
+}
+
+.desktop-save-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-left: 10px;
+  padding: 0 10px;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid var(--separator);
+  color: var(--text-secondary);
+  font-size: 13px;
+  transition: color .15s;
+}
+
+.desktop-save-link span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.desktop-save-link[data-state="game"],
+.desktop-save-link[data-state="warning"] {
+  color: var(--rate-warning-color);
+}
+
+.desktop-save-link:is(:hover, :focus-visible, :disabled) {
+  color: var(--new-primary);
+}
+
+/* ---- Transfers: F2 / F3 grid ---- */
+#driver_transfers.junior-mode .f1-transfers-only {
+  display: none !important;
+}
+
+#juniorGrid .junior-team-card {
+  align-items: center;
+}
+
+#juniorGrid .junior-team-card::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background-color: var(--junior-accent);
+  border-bottom-left-radius: 10px;
+  border-bottom-right-radius: 10px;
+}
+
+#juniorGrid .team-name {
+  max-width: 200px;
+  text-overflow: ellipsis;
+}
+
+.junior-card-logo {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.junior-card-logo img {
+  max-width: 40px;
+  max-height: 30px;
+  object-fit: contain;
+}
+
+.junior-seats {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-grow: 1;
+}
+
+.junior-seat {
+  min-width: 200px;
+  max-width: 200px;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+}
+
+.junior-seat .junior-driver {
+  flex: 1 1 auto;
+  margin: 1px 3px;
+}
+
+#juniorPool {
+  height: calc(100% - 48px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+#juniorPool::-webkit-scrollbar {
+  width: 6px;
+}
+
+#juniorPool::-webkit-scrollbar-thumb {
+  background-color: var(--separator);
+  border-radius: 3px;
+}
+
+.junior-pool-title {
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--text-secondary, var(--dark-text));
+  padding: 8px 10px 0;
+}
+
+.junior-driver {
+  background-color: var(--elements);
+  border-radius: 9px;
+  padding: 5px 6px;
+  cursor: grab !important;
+  margin: 6px 5px;
+  color: var(--text-general);
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+  position: relative;
+  font-size: 15px;
+  overflow: hidden;
+  height: 36px;
+  display: flex;
+  gap: 3px;
+  box-shadow: var(--shadow-s);
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+}
+
+.junior-driver img {
+  pointer-events: none;
+  -webkit-user-drag: none;
+}
+
+.junior-driver:hover {
+  background-color: var(--elements-hover, var(--elements));
+}
+
+.junior-driver span:not(.bold-font) {
+  max-height: 22.5px;
+}
+
+.junior-driver .custom-icon {
+  color: transparent;
+  transition: opacity 0.15s;
+  opacity: 0;
+  z-index: 3;
+  display: flex;
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  justify-content: flex-end;
+}
+
+.junior-driver:hover .custom-icon {
+  opacity: 1;
+}
+
+.junior-driver .custom-icon i {
+  color: var(--text-general);
+}
+
+/* ---- Team editor (Settings > Editor) ---- */
+.team-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Pickers on one line, and the custom fields on another one below */
+.team-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 18px;
+}
+
+.team-editor-custom {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--white-general) 5%, transparent);
+}
+
+.team-editor-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.team-editor-name-field {
+  flex: 1 1 160px;
+}
+
+.team-editor-dropdown {
+  min-width: 210px;
+}
+
+.team-editor-dropdown:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.team-editor-dropdown:disabled .redesigned-chevron {
+  display: none;
+}
+
+.team-editor-minimap {
+  min-height: 38px;
+}
+
+.team-editor-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.team-editor-menu {
+  max-height: 260px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.team-editor-menu::-webkit-scrollbar {
+  width: 4px;
+}
+
+.team-editor-menu::-webkit-scrollbar-thumb {
+  background-color: var(--white-general);
+  border-radius: 3px;
+}
+
+.team-editor-menu::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover);
+}
+
+.team-editor-menu .team-editor-option {
+  padding: 4px 10px !important;
+}
+
+.team-editor-logo-box {
+  width: 32px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
+.team-editor-logo-box img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.team-editor-name {
+  background-color: transparent;
+  border: none;
+  border-bottom: 2px solid var(--toast-background);
+  color: var(--text-general);
+  font-family: "Formula1Bold";
+  padding: 2px 0;
+  height: 30px;
+  width: 100%;
+}
+
+.team-editor-name:focus-visible {
+  outline: none;
+  border-bottom-color: var(--new-primary);
+}
+
+.team-editor-name:disabled {
+  color: var(--dark-text);
+  border-bottom-color: transparent;
+}
+
+/* Logo: a tile showing the current logo; click it to upload another one */
+.team-editor-logo {
+  position: relative;
+  width: 56px;
+  height: 30px;
+}
+
+.team-editor-logo-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  border: 1px dashed var(--toast-background);
+  border-radius: 6px;
+  background-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.team-editor-logo-tile img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.team-editor-logo-tile i {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--white-general);
+  background-color: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.team-editor-logo-tile:hover i,
+.team-editor-logo-tile.empty i {
+  opacity: 1;
+}
+
+.team-editor-logo-tile.empty i {
+  background-color: transparent;
+}
+
+.team-editor-logo-reset {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--dropdown-back);
+  color: var(--white-general);
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.team-editor-logo-reset:hover {
+  background-color: var(--new-primary);
+}
+
+.team-editor-custom .color-selector {
+  height: 30px;
+  flex-wrap: nowrap;
+}
+
+.team-editor-custom .team-editor-field:not(.team-editor-name-field) {
+  flex: 0 0 auto;
+}
+
+.team-editor-custom .color-selector .color-reader {
+  width: 92px;
+}
+
+/* A logo the user uploaded, put where a team's logo was (keeps the original's box size) */
+.team-custom-logo {
+  -webkit-mask: none !important;
+  mask: none !important;
+  -webkit-mask-image: none !important;
+  mask-image: none !important;
+  background: none !important;
+  content: normal !important;
+  filter: none !important;
+  object-fit: contain;
+}
+
+.team-custom-table-logo {
+  object-fit: contain;
+  padding: 2px;
 }

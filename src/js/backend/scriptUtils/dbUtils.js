@@ -2202,6 +2202,35 @@ export function upsertDoDRanking(season, raceId, leaderboard, topN = 3) {
   }
 }
 
+// Makes driverId the Driver of the Day of a race. The rest of the stored top 3 keeps its order
+// behind them (the old winner becomes second), so the news and season review stay consistent.
+export function setDriverOfTheDay(raceId, driverId) {
+  const raceIdNum = Number(raceId);
+  const driverIdNum = Number(driverId);
+  const seasonId = queryDB(`SELECT SeasonID FROM Races WHERE RaceID = ?`, [raceIdNum], 'singleValue');
+  if (seasonId == null) return { ok: false, error: "Race not found" };
+  const teamId = queryDB(
+    `SELECT TeamID FROM Races_Results WHERE RaceID = ? AND DriverID = ?`,
+    [raceIdNum, driverIdNum], 'singleValue'
+  );
+  if (teamId == null) return { ok: false, error: "That driver did not take part in this race" };
+
+  createCustomDoDRankingTable();
+  const current = getDoDTopNForRace(seasonId, raceIdNum, 3);
+  const existing = current.find(r => r.driverId === driverIdNum);
+  const topScore = current.length ? Math.max(...current.map(r => r.score)) : 0;
+  const winner = existing
+    ? { ...existing }
+    : { driverId: driverIdNum, name: getNameByIdAndFormat(driverIdNum)[0], teamId: Number(teamId), score: topScore };
+  const ranking = [winner, ...current.filter(r => r.driverId !== driverIdNum)].slice(0, 3);
+
+  queryDB(`DELETE FROM Custom_DriverOfTheDay_Ranking WHERE Season = ? AND RaceID = ?`, [seasonId, raceIdNum], 'run');
+  upsertDoDRanking(seasonId, raceIdNum, ranking.map(r => ({
+    driverId: r.driverId, name: r.name, teamId: r.teamId, scoreRaw: r.score
+  })), 3);
+  return { ok: true };
+}
+
 export function getDoDTopNForRace(season, raceId, topN = 3) {
   const rows = queryDB(`
     SELECT DriverID, Rank, Name, Score, TeamID
@@ -3511,66 +3540,6 @@ export function fetchDriverContracts(id) {
   return [currentContract, futureContract, juniorFormulasContract, isDriver, daySeason ? daySeason[1] : null];
 }
 
-function formatStaffNameFromLocKeys(firstNameLocKey, lastNameLocKey) {
-  let firstName = "";
-  let lastName = "";
-
-  if (typeof firstNameLocKey === "string") {
-    if (!firstNameLocKey.includes("STRING_LITERAL")) {
-      const m = firstNameLocKey.match(/StaffName_Forename_(?:Male|Female)_(\w+)/);
-      firstName = m ? removeNumber(m[1]) : "";
-    } else {
-      const m = firstNameLocKey.match(/\|([^|]+)\|/);
-      firstName = m ? m[1] : "";
-    }
-  }
-
-  if (typeof lastNameLocKey === "string") {
-    if (!lastNameLocKey.includes("STRING_LITERAL")) {
-      const m = lastNameLocKey.match(/StaffName_Surname_(\w+)/);
-      lastName = m ? removeNumber(m[1]) : "";
-    } else {
-      const m = lastNameLocKey.match(/\|([^|]+)\|/);
-      lastName = m ? m[1] : "";
-    }
-  }
-
-  return `${firstName} ${lastName}`.trim();
-}
-
-export function fetchJuniorTeamDriverNames(teamId) {
-  const maxCars = (teamId >= 11 && teamId <= 21) ? 2 : (teamId >= 22 && teamId <= 31) ? 3 : 0;
-  if (!maxCars) return [];
-
-  const rows = queryDB(`
-      SELECT bas.FirstName, bas.LastName, con.PosInTeam
-      FROM Staff_BasicData bas
-      JOIN Staff_DriverData dri ON bas.StaffID = dri.StaffID
-      JOIN Staff_Contracts con ON bas.StaffID = con.StaffID
-      WHERE con.ContractType = 0
-        AND con.TeamID = ?
-      ORDER BY con.PosInTeam, bas.LastName, bas.FirstName
-    `, [teamId], 'allRows') || [];
-
-  const byPos = new Map();
-
-  rows.forEach(([firstName, lastName, posInTeam]) => {
-    const pos = Number(posInTeam);
-    if (pos < 1 || pos > maxCars) return;
-    if (byPos.has(pos)) return;
-
-    const name = formatStaffNameFromLocKeys(firstName, lastName);
-    byPos.set(pos, name || "Free driver");
-  });
-
-  const result = [];
-  for (let pos = 1; pos <= maxCars; pos++) {
-    result.push({ name: byPos.get(pos) || "Free driver", posInTeam: pos });
-  }
-
-  return result;
-}
-
 export function checkCustomTables(year) {
   let createdEnginesList = false;
   let createdEnginesStats = false;
@@ -4005,130 +3974,120 @@ export function updateTeamsSuppliedByEngine(engineId, stats) {
 
 }
 
+const EDITOR_TEAM_KEYS = ['ferrari', 'mclaren', 'redbull', 'mercedes', 'alpine', 'williams', 'haas', 'alphatauri', 'alfa', 'aston'];
+const EDITOR_TEAM_IDS = { ferrari: 1, mclaren: 2, redbull: 3, mercedes: 4, alpine: 5, williams: 6, haas: 7, alphatauri: 8, alfa: 9, aston: 10 };
+
+function setConfigValue(key, value) {
+  queryDB(`INSERT OR REPLACE INTO Custom_Save_Config (key, value) VALUES (?, ?)`, [key, value], 'run');
+}
+
+function getConfigValue(key) {
+  return queryDB(`SELECT value FROM Custom_Save_Config WHERE key = ?`, [key], 'singleValue');
+}
+
+// Logos the user uploads in the team editor (data URLs, at most 256 px). They live in the save
+// so they travel with it; the game ignores this table like the other Custom_ ones.
+// Team 32 is the game's own custom team.
+const TEAM_LOGO_IDS = [...Object.values(EDITOR_TEAM_IDS), 32];
+const MAX_TEAM_LOGO_LENGTH = 2_000_000;
+
+function ensureTeamLogosTable() {
+  queryDB(`CREATE TABLE IF NOT EXISTS Custom_Team_Logos (TeamID INTEGER PRIMARY KEY, Logo TEXT)`, [], 'run');
+}
+
+function isLogoDataUrl(value) {
+  return typeof value === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(value) && value.length <= MAX_TEAM_LOGO_LENGTH;
+}
+
+/** logos: { teamId: dataUrl | null }. Only the teams named are changed; null removes the logo. */
+export function updateTeamLogos(logos) {
+  if (!logos || typeof logos !== 'object') return;
+  ensureTeamLogosTable();
+  for (const [key, logo] of Object.entries(logos)) {
+    const teamId = Number(key);
+    if (!TEAM_LOGO_IDS.includes(teamId)) continue;
+    if (isLogoDataUrl(logo)) {
+      queryDB(`INSERT OR REPLACE INTO Custom_Team_Logos (TeamID, Logo) VALUES (?, ?)`, [teamId, logo], 'run');
+    } else if (logo === null) {
+      queryDB(`DELETE FROM Custom_Team_Logos WHERE TeamID = ?`, [teamId], 'run');
+    }
+  }
+}
+
+function fetchTeamLogos() {
+  const exists = queryDB(`SELECT name FROM sqlite_master WHERE type='table' AND name='Custom_Team_Logos'`, [], 'singleValue');
+  if (!exists) return {};
+  const logos = {};
+  for (const [teamId, logo] of queryDB(`SELECT TeamID, Logo FROM Custom_Team_Logos`, [], 'allRows') || []) {
+    if (logo) logos[teamId] = logo;
+  }
+  return logos;
+}
+
+// Whether the minimap of a team was painted by the editor. Before per-team settings existed,
+// the Audi preset always painted Alfa Romeo's (team 9) minimap colour.
+function minimapOverridden(teamId) {
+  const stored = getConfigValue(`minimap_${teamId}`);
+  if (stored !== null && stored !== undefined) return parseInt(stored, 10) === 1;
+  return teamId === 9 && getConfigValue('alfa') === 'audi';
+}
+
+// The in-game minimap colour of a team (F1 Manager 24 only: older games have no Teams_Colours).
+// Only touched when the user turns the override on, or off after having it on, so the colours
+// a mod put in the save are left alone otherwise.
+function updateMinimapColors(minimap, minimapColors) {
+  if (getGlobals().yearIteration !== "24" || !minimap) return;
+  for (const teamId of Object.values(EDITOR_TEAM_IDS)) {
+    const wanted = Number(minimap[teamId]) === 1;
+    const was = minimapOverridden(teamId);
+    const hex = minimapColors?.[teamId];
+    if (wanted && hex) {
+      queryDB(`UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`, [hexToDbArgb(hex), teamId], 'run');
+    } else if (!wanted && was) {
+      queryDB(`UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`, [defaultColors[teamId], teamId], 'run');
+    }
+    setConfigValue(`minimap_${teamId}`, wanted ? 1 : 0);
+  }
+}
+
 export function updateCustomConfig(data) {
-  const alfaRomeo = data.alfa;
-  const alphaTauri = data.alphatauri;
-  const alpine = data.alpine;
-  const williams = data.williams;
-  const haas = data.haas;
-  const redbull = data.redbull;
-  const aston = data.aston;
+  const playerTeam = data.playerTeam;
   const primaryColor = data.primaryColor;
   const secondaryColor = data.secondaryColor;
-  const difficulty = data.difficulty
-  const playerTeam = data.playerTeam
   const turningPointsFrequencyPreset = data.turningPointsFrequencyPreset;
-  const forceEditorMinimapColors = data.forceEditorMinimapColors;
 
-  const replacableTeamsDict = { 9: 'alfa', 8: 'alphatauri', 5: 'alpine', 7: 'haas', 3: 'redbull', 10: 'aston', 6: 'williams', }
+  // Minimap first: it compares with the stored settings (including the old 'alfa' value)
+  updateMinimapColors(data.minimap, data.minimapColors);
 
-  const teamValues = {
-    alfa: alfaRomeo,
-    alphatauri: alphaTauri,
-    alpine: alpine,
-    williams: williams,
-    haas: haas,
-    redbull: redbull,
-    aston: aston,
-  };
+  for (const key of EDITOR_TEAM_KEYS) {
+    if (typeof data[key] === 'string' && data[key]) {
+      setConfigValue(key, data[key]);
+    }
+  }
 
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('alfa', ?)
-  `, [alfaRomeo], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('alphatauri', ?)
-  `, [alphaTauri], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('alpine', ?)
-  `, [alpine], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('williams', ?)
-  `, [williams], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('haas', ?)
-  `, [haas], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('redbull', ?)
-  `, [redbull], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('aston', ?)
-  `, [aston], 'run');
+  // Custom names, colours and logos
+  updateTeamLogos(data.logos);
+  const teamStyles = data.teamStyles || {};
+  for (const teamId of Object.values(EDITOR_TEAM_IDS)) {
+    const style = teamStyles[teamId];
+    if (style && typeof style === 'object') {
+      setConfigValue(`teamStyle_${teamId}`, JSON.stringify({
+        name: String(style.name || '').slice(0, 40),
+        primary: String(style.primary || ''),
+        secondary: String(style.secondary || ''),
+      }));
+    }
+  }
 
   if (primaryColor) {
-    queryDB(`
-      INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-      VALUES ('primaryColor', ?)
-    `, [primaryColor], 'run');
+    setConfigValue('primaryColor', primaryColor);
   }
 
   if (secondaryColor) {
-    queryDB(`
-      INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-      VALUES ('secondaryColor', ?)
-    `, [secondaryColor], 'run');
+    setConfigValue('secondaryColor', secondaryColor);
   }
 
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('turningPointsFrequencyPreset', ?)
-  `, [turningPointsFrequencyPreset], 'run');
-
-  queryDB(`
-    INSERT OR REPLACE INTO Custom_Save_Config (key, value)
-    VALUES ('forceEditorMinimapColors', ?)
-  `, [String(forceEditorMinimapColors)], 'run');
-
-
-  // for (let teamId in replacableTeamsDict) {
-  //   const teamKey = replacableTeamsDict[teamId]; 
-
-  //   const hexValue = teamValues[teamKey]; 
-  //   const color = forceEditorMinimapColors
-  //     ? hexToArgb(hexValue)
-  //     : defaultColors[teamId];
-
-
-
-  //   queryDB(
-  //     `UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`,
-  //     [color, teamId],
-  //     'run'
-  //   );
-  // }
-
-  if (alfaRomeo === "audi") {
-    let color = customColors["audi"];
-    color = hexToDbArgb(color);
-    const teamId = 9;
-    queryDB(
-      `UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`,
-      [color, teamId],
-      'run'
-    );
-  }
-  else {
-    const teamId = 9;
-    let color = defaultColors[teamId];
-    queryDB(
-      `UPDATE Teams_Colours SET Colour = ? WHERE TeamID = ?`,
-      [color, teamId],
-      'run'
-    );
-  }
-
+  setConfigValue('turningPointsFrequencyPreset', turningPointsFrequencyPreset);
 
   //delete the difficulty key from Custom_Save_Config every time
   queryDB(`DELETE FROM Custom_Save_Config WHERE key = 'difficulty'`, [], 'run');
@@ -4173,6 +4132,9 @@ export function fetchCustomConfig() {
   const rows = queryDB(`SELECT key, value FROM Custom_Save_Config`, [], 'allRows') || [];
   const config = {
     teams: {},
+    teamStyles: {},
+    minimap: {},
+    logos: fetchTeamLogos(),
     primaryColor: null,
     secondaryColor: null,
     playerNationality: null,
@@ -4185,8 +4147,16 @@ export function fetchCustomConfig() {
   rows.forEach(row => {
     const key = row[0];
     const value = row[1];
-    if (key === 'alphatauri' || key === 'alpine' || key === 'williams' || key === 'haas' || key === 'alfa' || key === 'redbull' || key === 'aston') {
+    if (EDITOR_TEAM_KEYS.includes(key)) {
       config.teams[key] = value;
+    } else if (/^teamStyle_\d+$/.test(key)) {
+      try {
+        config.teamStyles[Number(key.split('_')[1])] = JSON.parse(value);
+      } catch {
+        // ignore a broken entry
+      }
+    } else if (/^minimap_\d+$/.test(key)) {
+      config.minimap[Number(key.split('_')[1])] = parseInt(value, 10) === 1 ? 1 : 0;
     } else if (key === 'primaryColor') {
       config.primaryColor = value;
     } else if (key === 'secondaryColor') {
@@ -4238,6 +4208,10 @@ export function fetchCustomConfig() {
 
   if (!config.teams.aston) {
     config.teams.aston = 'aston';
+  }
+
+  if (config.minimap[9] === undefined && config.teams.alfa === 'audi') {
+    config.minimap[9] = 1;
   }
 
   return config;

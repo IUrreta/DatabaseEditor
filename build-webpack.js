@@ -2,10 +2,11 @@ const webpack = require('webpack');
 const createConfig = require('./webpack.config');
 
 const mode = process.argv[2] || process.env.NODE_ENV || 'development';
+const target = process.argv[3] || process.env.DBEDITOR_TARGET || 'web';
 
 process.env.NODE_ENV = mode;
 
-const config = createConfig({}, { mode });
+const config = createConfig({ desktop: target === 'desktop' }, { mode });
 const compiler = webpack(config);
 
 compiler.run((err, stats) => {
