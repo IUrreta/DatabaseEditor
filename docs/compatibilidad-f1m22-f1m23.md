@@ -35,6 +35,23 @@ congelar mentalidad y la sincronización automática de motores personalizados.
 Además: en 2022 las piezas no tienen peso (stat 15), así que el rendimiento usa el peso
 estándar.
 
+## Interfaz con una partida del 22
+
+El pie de página marca **22** (en rojo) a la izquierda de 23 y 24. Internamente el 22 usa
+la configuración del 23 (`yearIteration = "23"`), y el worker envía además el mensaje
+`Game edition` con `"22"`, que pone la clase `game-22` en `body`. Con esa clase se ocultan
+los elementos marcados con `game22-hidden`:
+
+- Pestaña Mods (mod temporada 2025).
+- Importar y crear pilotos/staff.
+- Dificultad (peso, mejora de diseño e investigación: dependen de triggers no compatibles).
+- Congelar desarrollo (Performance › More options).
+- Sprint/ATA y carreras de F2/F3 en el calendario, y "Remove sprints".
+- Selector F1/F2/F3 del Records Hub.
+- Superlicencia y Marketability del piloto.
+
+La mentalidad ya estaba oculta para el 23.
+
 ## Comprobar una partida
 
 ```

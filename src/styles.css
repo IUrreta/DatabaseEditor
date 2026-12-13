@@ -568,28 +568,34 @@ patreon-button:active .patreon-button-text {
   transform: translateY(-50%);
 }
 
+.twenty-two,
 .twenty-three,
 .twenty-four {
+  --year-accent: var(--new-secondary);
   color: var(--dark-text);
   transition: color 0.15s, border-color 0.15s;
   width: 50px;
   position: relative;
 }
 
-.twenty-three::before {
-  content: "";
-  display: block;
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  background: radial-gradient(circle at 100% 180%, var(--new-secondary), transparent 70%);
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: -1;
+.twenty-two {
+  --year-accent: #e5484d;
+  border-right: 1px solid var(--dark-text);
 }
 
+.twenty-three {
+  border-left: 1px solid var(--dark-text);
+  border-right: 1px solid var(--dark-text);
+}
+
+.twenty-four {
+  --year-accent: var(--new-primary);
+  border-left: 1px solid var(--dark-text);
+}
+
+/* Glow from below, leaning towards the middle of the selector */
+.twenty-two::before,
+.twenty-three::before,
 .twenty-four::before {
   content: "";
   display: block;
@@ -598,41 +604,47 @@ patreon-button:active .patreon-button-text {
   position: absolute;
   top: 0;
   left: 0;
-  background: radial-gradient(circle at 0% 180%, var(--new-primary), transparent 70%);
+  background: radial-gradient(circle at 100% 180%, var(--year-accent), transparent 70%);
   opacity: 0;
   transition: opacity 0.15s;
   z-index: -1;
 }
 
-.twenty-three {
-  border-right: 1px solid var(--dark-text);
+.twenty-three::before {
+  background: radial-gradient(ellipse 85% 130% at 50% 150%, var(--year-accent), transparent 100%);
 }
 
-.twenty-four {
-  border-left: 1px solid var(--dark-text);
+.twenty-four::before {
+  background: radial-gradient(circle at 0% 180%, var(--year-accent), transparent 70%);
 }
 
-.twenty-three.activated {
-  color: var(--text-general);
-  border-color: var(--new-secondary);
-}
-
+.twenty-two.activated,
+.twenty-three.activated,
 .twenty-four.activated {
   color: var(--text-general);
-  border-color: var(--new-primary);
+  border-color: var(--year-accent);
 }
 
-.twenty-three.activated::before {
+.twenty-two.activated::before,
+.twenty-three.activated::before,
+.twenty-four.activated::before {
   opacity: 1;
 }
 
-.twenty-four.activated .front-gradient,
-.twenty-three.activated .front-gradient {
+.twenty-two.activated .front-gradient,
+.twenty-three.activated .front-gradient,
+.twenty-four.activated .front-gradient {
   text-shadow: 0 0 5px black;
 }
 
-.twenty-four.activated::before {
-  opacity: 1;
+/* Features F1 Manager 2022 saves don't support */
+body.game-22 .game22-hidden,
+body.game-22 .race-series-badges {
+  display: none !important;
+}
+
+body.game-22 .lower-race .form-check {
+  visibility: hidden;
 }
 
 .socials a:hover,

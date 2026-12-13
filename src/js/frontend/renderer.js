@@ -1091,6 +1091,9 @@ const messageHandlers = {
     "Game Year": (message) => {
         manage_game_year(message)
     },
+    "Game edition": (edition) => {
+        manage_game_edition(edition)
+    },
     "Part values fetched": (message) => {
         load_one_part(message)
     },
@@ -1476,6 +1479,22 @@ function manage_game_year(info) {
         document.querySelector(".only-mentality").classList.add("d-none")
     }
     replace_modal_teams(game_version)
+}
+
+// The footer shows the game the save is from. F1 Manager 2022 saves use the 2023 setup
+// (manage_game_year) and hide what 2022 can't do (elements with .game22-hidden).
+function manage_game_edition(edition) {
+    const is22 = edition === "22"
+    document.body.classList.toggle("game-22", is22)
+    document.getElementById("year22").classList.toggle("activated", is22)
+    if (is22) {
+        document.getElementById("year23").classList.remove("activated")
+        document.getElementById("year24").classList.remove("activated")
+        // Leave a tab that is hidden for this save
+        if (document.getElementById("modpill").classList.contains("active")) {
+            document.getElementById("transferpill")?.click()
+        }
+    }
 }
 
 function manage_custom_team(nameColor) {

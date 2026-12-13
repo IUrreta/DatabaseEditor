@@ -411,6 +411,10 @@ const workerCommands = {
 
     const yearData = checkYearSave();
     postMessage({ responseMessage: "Game Year", content: yearData });
+    // F1 Manager 2022 runs through the "23" code paths (see compat/), but the UI hides
+    // what it can't do. Its staff live in Staff_CommonData, which later games split.
+    const isGame22 = Boolean(queryDB(`SELECT 1 FROM main.sqlite_master WHERE name = 'Staff_CommonData'`, [], 'singleValue'));
+    postMessage({ responseMessage: "Game edition", content: isGame22 ? "22" : yearData[0] });
 
     checkCustomTables(yearData[0]);
     repairLegacyFreezeDevelopment();
