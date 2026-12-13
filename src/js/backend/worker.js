@@ -17,7 +17,7 @@ import {
   importSeasonsRecordsArchive
 } from "./scriptUtils/dbUtils";
 import { getPerformanceAllTeams, getPerformanceAllTeamsSeason, getAttributesAllTeams, getPerformanceAllCars, getAttributesAllCars, getAttributesAllTeamsExpertise, getAttributesAllCarsExpertise, getAttributesAllTeamsNextSeasonCar, getAttributesAllCarsNextSeasonCar, getAduoEngineUpgradeRaceIds, setMinPowerUnitCondition, setAllPowerUnitCondition } from "./scriptUtils/carAnalysisUtils"
-import { setDatabase, getMetadata, getDatabase } from "./dbManager";
+import { setDatabase, getMetadata, getDatabase, queryDB } from "./dbManager";
 import { fetchHead2Head, fetchHead2HeadTeam } from "./scriptUtils/head2head";
 import { editTeam, fetchTeamData } from "./scriptUtils/editTeamUtils";
 import { overwritePerformanceTeam, updateItemsForDesignDict, fitLoadoutsDict, getPartsFromTeam, getUnitValueFromParts, getAllPartsFromTeam, getMaxDesign, getUnitValueFromOnePart, deleteCustomEngineAndReassign, getTeamExpertise, getTeamNextSeasonCarExpertise, updateTeamExpertise, updateTeamNextSeasonExpertise, getTeamPowerUnitConditionData, updateTeamPowerUnitCondition, adjustTeamOverallToTarget, copyTeamPerformance, syncSeasonDesignsToLatest } from "./scriptUtils/carAnalysisUtils";
@@ -777,6 +777,11 @@ const workerCommands = {
   createDraftStaff: (data, postMessage) => {
     // A second save of the same draft (e.g. double click before the list refreshes) must not insert it again
     if (createdDraftStaffIds.has(data.draftId)) return;
+    if (queryDB(`SELECT 1 FROM main.sqlite_master WHERE name = 'Staff_CommonData'`, [], 'singleValue')) {
+      // F1 Manager 2022 stores staff in a different layout: creating people there isn't supported yet
+      postMessage({ responseMessage: "ERROR", content: ["ERROR", "Creating new drivers or staff isn't supported for F1 Manager 2022 saves"] });
+      return;
+    }
     const res = createDraftStaff(data);
     createdDraftStaffIds.set(data.draftId, res.staffId);
     const isDriver = data.typeStaff === "0";

@@ -58,8 +58,9 @@ module.exports = (env = {}, argv = {}) => {
             to: 'data'
           },
           {
-            from: 'node_modules/sql.js/dist/sql-wasm.wasm',
-            to: 'sql-wasm.wasm'
+            // sql.js resolves to its "browser" build in the bundle, which loads this file
+            from: 'node_modules/sql.js/dist/sql-wasm-browser.wasm',
+            to: 'sql-wasm-browser.wasm'
           },
           {
             from: 'node_modules/flag-icons/flags/4x3',

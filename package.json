@@ -14,7 +14,8 @@
     "crop:faces": "node scripts/crop-face-images.js",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "check:save": "node tools/check-save-compat.mjs"
   },
   "repository": "https://github.com/IUrreta/DatabaseEditor",
   "author": "IUrreta",
@@ -58,7 +59,7 @@
     "sass-loader": "^16.0.4",
     "sharp": "^0.33.5",
     "simple-git": "^3.19.1",
-    "sql.js": "^1.13.0",
+    "sql.js": "^1.17.0",
     "style-loader": "^4.0.0",
     "turndown": "^7.2.2",
     "webpack": "^5.97.1",
