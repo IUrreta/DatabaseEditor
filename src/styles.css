@@ -20971,15 +20971,22 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 .team-editor {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   margin-top: 10px;
 }
 
-.team-editor-pickers,
+/* Pickers on one line, and the custom fields on another one below */
+.team-editor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 18px;
+}
+
 .team-editor-custom {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 20px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--white-general) 5%, transparent);
 }
 
 .team-editor-field {
@@ -20989,8 +20996,12 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   min-width: 0;
 }
 
+.team-editor-name-field {
+  flex: 1 1 160px;
+}
+
 .team-editor-dropdown {
-  min-width: 230px;
+  min-width: 210px;
 }
 
 .team-editor-dropdown:disabled {
@@ -21002,6 +21013,10 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   display: none;
 }
 
+.team-editor-minimap {
+  min-height: 38px;
+}
+
 .team-editor-option {
   display: flex;
   align-items: center;
@@ -21009,8 +21024,22 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 }
 
 .team-editor-menu {
-  max-height: 300px;
+  max-height: 260px;
   overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.team-editor-menu::-webkit-scrollbar {
+  width: 4px;
+}
+
+.team-editor-menu::-webkit-scrollbar-thumb {
+  background-color: var(--white-general);
+  border-radius: 3px;
+}
+
+.team-editor-menu::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-hover);
 }
 
 .team-editor-menu .team-editor-option {
@@ -21039,7 +21068,8 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   color: var(--text-general);
   font-family: "Formula1Bold";
   padding: 2px 0;
-  max-width: 260px;
+  height: 30px;
+  width: 100%;
 }
 
 .team-editor-name:focus-visible {
@@ -21052,13 +21082,89 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   border-bottom-color: transparent;
 }
 
-.team-editor-logo-preview {
+/* Logo: a tile showing the current logo; click it to upload another one */
+.team-editor-logo {
+  position: relative;
+  width: 56px;
+  height: 30px;
+}
+
+.team-editor-logo-tile {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  border: 1px dashed var(--toast-background);
+  border-radius: 6px;
+  background-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.team-editor-logo-tile img {
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
-  padding: 2px;
+}
+
+.team-editor-logo-tile i {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--white-general);
+  background-color: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+
+.team-editor-logo-tile:hover i,
+.team-editor-logo-tile.empty i {
+  opacity: 1;
+}
+
+.team-editor-logo-tile.empty i {
+  background-color: transparent;
+}
+
+.team-editor-logo-reset {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background-color: var(--dropdown-back);
+  color: var(--white-general);
+  font-size: 14px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.team-editor-logo-reset:hover {
+  background-color: var(--new-primary);
+}
+
+.team-editor-custom .color-selector {
+  height: 30px;
+  flex-wrap: nowrap;
+}
+
+.team-editor-custom .team-editor-field:not(.team-editor-name-field) {
+  flex: 0 0 auto;
 }
 
 .team-editor-custom .color-selector .color-reader {
-  width: 100px;
+  width: 92px;
 }
 
 /* A logo the user uploaded, put where a team's logo was (keeps the original's box size) */

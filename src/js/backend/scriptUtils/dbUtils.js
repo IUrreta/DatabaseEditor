@@ -3985,6 +3985,45 @@ function getConfigValue(key) {
   return queryDB(`SELECT value FROM Custom_Save_Config WHERE key = ?`, [key], 'singleValue');
 }
 
+// Logos the user uploads in the team editor (data URLs, at most 256 px). They live in the save
+// so they travel with it; the game ignores this table like the other Custom_ ones.
+// Team 32 is the game's own custom team.
+const TEAM_LOGO_IDS = [...Object.values(EDITOR_TEAM_IDS), 32];
+const MAX_TEAM_LOGO_LENGTH = 2_000_000;
+
+function ensureTeamLogosTable() {
+  queryDB(`CREATE TABLE IF NOT EXISTS Custom_Team_Logos (TeamID INTEGER PRIMARY KEY, Logo TEXT)`, [], 'run');
+}
+
+function isLogoDataUrl(value) {
+  return typeof value === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(value) && value.length <= MAX_TEAM_LOGO_LENGTH;
+}
+
+/** logos: { teamId: dataUrl | null }. Only the teams named are changed; null removes the logo. */
+export function updateTeamLogos(logos) {
+  if (!logos || typeof logos !== 'object') return;
+  ensureTeamLogosTable();
+  for (const [key, logo] of Object.entries(logos)) {
+    const teamId = Number(key);
+    if (!TEAM_LOGO_IDS.includes(teamId)) continue;
+    if (isLogoDataUrl(logo)) {
+      queryDB(`INSERT OR REPLACE INTO Custom_Team_Logos (TeamID, Logo) VALUES (?, ?)`, [teamId, logo], 'run');
+    } else if (logo === null) {
+      queryDB(`DELETE FROM Custom_Team_Logos WHERE TeamID = ?`, [teamId], 'run');
+    }
+  }
+}
+
+function fetchTeamLogos() {
+  const exists = queryDB(`SELECT name FROM sqlite_master WHERE type='table' AND name='Custom_Team_Logos'`, [], 'singleValue');
+  if (!exists) return {};
+  const logos = {};
+  for (const [teamId, logo] of queryDB(`SELECT TeamID, Logo FROM Custom_Team_Logos`, [], 'allRows') || []) {
+    if (logo) logos[teamId] = logo;
+  }
+  return logos;
+}
+
 // Whether the minimap of a team was painted by the editor. Before per-team settings existed,
 // the Audi preset always painted Alfa Romeo's (team 9) minimap colour.
 function minimapOverridden(teamId) {
@@ -4026,7 +4065,8 @@ export function updateCustomConfig(data) {
     }
   }
 
-  // Custom names and colours (logos stay in the browser: they are too big for the save)
+  // Custom names, colours and logos
+  updateTeamLogos(data.logos);
   const teamStyles = data.teamStyles || {};
   for (const teamId of Object.values(EDITOR_TEAM_IDS)) {
     const style = teamStyles[teamId];
@@ -4094,6 +4134,7 @@ export function fetchCustomConfig() {
     teams: {},
     teamStyles: {},
     minimap: {},
+    logos: fetchTeamLogos(),
     primaryColor: null,
     secondaryColor: null,
     playerNationality: null,

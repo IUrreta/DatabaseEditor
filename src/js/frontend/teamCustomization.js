@@ -81,6 +81,7 @@ export function styleLogo(team, style, custom) {
     return logos_configs[key] || BASE_LOGOS[key] || logos_disc[team.id];
 }
 
+// Where versions before logos were stored in the save kept them, in the browser
 export function logoStorageKey(saveName, teamId) {
     return `${saveName}_teamLogo_${teamId}`;
 }
@@ -229,7 +230,7 @@ export function applyCustomTeamStyle(teamId, style) {
     }
 }
 
-/** Shrinks an uploaded image so it fits comfortably in localStorage. */
+/** Shrinks an uploaded image (at most 256 px) so it adds little to the save. */
 export function readLogoFile(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();

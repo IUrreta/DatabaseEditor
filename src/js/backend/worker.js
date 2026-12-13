@@ -3,7 +3,7 @@ import {
   fetchTeamsStandingsWithPositionChange,
   fetchDrivers, fetchStaff, fetchEngines, fetchYear, fetchDriverNumbers, checkCustomTables, checkYearSave,
   fetchOneDriverSeasonResults, fetchOneTeamSeasonResults, fetchEventsDoneFrom, updateCustomEngines, fetchDriversPerYear, fetchDriverContracts,
-  editEngines, updateCustomConfig, fetchCustomConfig,
+  editEngines, updateCustomConfig, fetchCustomConfig, updateTeamLogos,
   fetch2025ModData, check2025ModCompatibility,
   fetchPointsRegulations,
   fetchSessionResults,
@@ -1075,6 +1075,11 @@ const workerCommands = {
       noti_msg: "Succesfully updated the configuration",
       unlocksDownload: true
     });
+  },
+  // Logos older versions kept in the browser, moved into the save the first time it is opened
+  moveTeamLogosToSave: (data, postMessage) => {
+    updateTeamLogos(data.logos);
+    postMessage({ responseMessage: "Team logos moved", unlocksDownload: true, autoChange: true });
   },
   fireDriver: (data, postMessage) => {
     fireDriver(data.driverID, data.teamID);

@@ -43,7 +43,7 @@ import { saveAs } from "file-saver";
 import members from "../../data/members.json"
 import { createTeamReplacers, logos_configs, pretty_names } from "./teamReplacements.js";
 import {
-    EDITOR_TEAMS, CUSTOM_STYLE, initTeamCustomization, clearCustomTeamStyles, applyCustomTeamStyle,
+    EDITOR_TEAMS, CUSTOM_STYLE, CUSTOM_TEAM_ID, initTeamCustomization, clearCustomTeamStyles, applyCustomTeamStyle,
     reapplyCustomColorsDict, logoStorageKey, getCustomTeamLogo, currentTeamColors, toHexColor
 } from "./teamCustomization.js";
 import { initTeamEditor, loadTeamEditor, collectTeamEditor } from "./teamEditor.js";
@@ -169,6 +169,8 @@ let difcultyCustom = "default"
 export let game_version = 2023;
 export let custom_team = false;
 let customTeamColors = { primary: "#ffffff", secondary: "#000000" };
+// Logos uploaded in the team editor, by team id (32 = the game's custom team). Stored in the save.
+let teamLogos = {};
 export let nightlyBlock = false;
 let latestSaveYear = null;
 let firstShow = false;
@@ -1758,8 +1760,7 @@ function replace_all_teams(info) {
     for (const team of EDITOR_TEAMS) {
         if (teams[team.key] !== CUSTOM_STYLE) continue
         const style = teamStyles[team.id] || {}
-        const logo = saveName ? localStorage.getItem(logoStorageKey(saveName, team.id)) : null
-        applyCustomTeamStyle(team.id, { ...style, logo })
+        applyCustomTeamStyle(team.id, { ...style, logo: teamLogos[team.id] || null })
     }
 
     const logoOf = (id, preset) => getCustomTeamLogo(id) || logos_configs[preset]
@@ -1782,17 +1783,45 @@ function loadTeamEditorFromConfig(info) {
             name: combined_dict[32] || "Custom Team",
             primary: customTeamColors.primary,
             secondary: customTeamColors.secondary,
-            logo: localStorage.getItem(`${saveName}_image`) || null,
+            logo: teamLogos[CUSTOM_TEAM_ID] || null,
         }
     }
     loadTeamEditor(info, {
-        saveName,
+        logos: teamLogos,
         minimapSupported: game_version === 2024 && !document.body.classList.contains("game-22"),
         customTeam,
     })
 }
 
+// Where older versions kept uploaded logos (the browser, not the save)
+function legacyLogoKey(teamId) {
+    return Number(teamId) === CUSTOM_TEAM_ID ? `${saveName}_image` : logoStorageKey(saveName, teamId)
+}
+
+// Logos an older version left in the browser go into the save, so they travel with it
+function moveLegacyLogosToSave() {
+    if (!saveName) return
+    const moved = {}
+    for (const id of [...EDITOR_TEAMS.map((t) => t.id), CUSTOM_TEAM_ID]) {
+        const legacy = localStorage.getItem(legacyLogoKey(id))
+        if (legacy && !teamLogos[id] && /^data:image\//.test(legacy)) moved[id] = legacy
+    }
+    if (!Object.keys(moved).length) return
+    Object.assign(teamLogos, moved)
+    new Command("moveTeamLogosToSave", { logos: moved }).execute()
+}
+
+function forgetLegacyLogos() {
+    if (!saveName) return
+    for (const id of [...EDITOR_TEAMS.map((t) => t.id), CUSTOM_TEAM_ID]) localStorage.removeItem(legacyLogoKey(id))
+}
+
 function manage_config_content(info, year_config = false) {
+    if (!year_config && info?.logos) {
+        teamLogos = { ...info.logos }
+        moveLegacyLogosToSave()
+        info.logos = { ...teamLogos }
+    }
     if (info["renaultEngine"] === "honda") {
         setRenaultEnginePresentation("honda");
     }
@@ -1801,7 +1830,7 @@ function manage_config_content(info, year_config = false) {
     }
     replace_all_teams(info)
     if (!year_config) {
-        let image = localStorage.getItem(`${saveName}_image`);
+        let image = teamLogos[CUSTOM_TEAM_ID];
         if (image) {
             replace_custom_team_logo(image);
         }
@@ -2007,18 +2036,19 @@ export function applyConfigFromEditorUI(overrides = {}) {
     reload_h2h_graphs()
 
     if (isSaveSelected === 1) {
-        // Logos are kept in the browser (they are too big for the save)
+        // Logos are stored in the save (sent with the config below)
+        teamLogos = {}
         for (const team of EDITOR_TEAMS) {
-            const logo = teamEditor.logos[team.id]
-            if (logo) localStorage.setItem(logoStorageKey(saveName, team.id), logo)
-            else localStorage.removeItem(logoStorageKey(saveName, team.id))
+            if (teamEditor.logos[team.id]) teamLogos[team.id] = teamEditor.logos[team.id]
         }
         if (custom_team && teamEditor.customTeam) {
-            const logo = teamEditor.customTeam.logo || "../assets/images/logos/placeholder.png"
-            if (teamEditor.customTeam.logo) localStorage.setItem(`${saveName}_image`, teamEditor.customTeam.logo)
-            else localStorage.removeItem(`${saveName}_image`)
-            replace_custom_team_logo(logo)
+            if (teamEditor.customTeam.logo) teamLogos[CUSTOM_TEAM_ID] = teamEditor.customTeam.logo
+            replace_custom_team_logo(teamEditor.customTeam.logo || "../assets/images/logos/placeholder.png")
         }
+        data.logos = {}
+        for (const team of EDITOR_TEAMS) data.logos[team.id] = teamLogos[team.id] || null
+        if (custom_team && teamEditor.customTeam) data.logos[CUSTOM_TEAM_ID] = teamLogos[CUSTOM_TEAM_ID] || null
+        forgetLegacyLogos()
 
         replace_all_teams({ teams, teamStyles: teamEditor.teamStyles })
 
@@ -2046,6 +2076,7 @@ export function applyConfigFromEditorUI(overrides = {}) {
         }
         Object.assign(configCopy.teams, teams);
         configCopy.teamStyles = teamEditor.teamStyles;
+        configCopy.logos = { ...teamLogos };
         if (data.minimap) configCopy.minimap = data.minimap;
         configCopy.frozenMentality = mentalityFrozen;
         configCopy.refurbish = refurbish;

@@ -4,7 +4,7 @@
 // Nothing is applied until the settings modal is saved (see applyConfigFromEditorUI).
 import {
     EDITOR_TEAMS, CUSTOM_STYLE, CUSTOM_TEAM_ID, styleDisplayName, styleLogo, presetColors, toHexColor,
-    readLogoFile, logoStorageKey, getEditorTeam
+    readLogoFile, getEditorTeam
 } from "./teamCustomization.js";
 import { combined_dict } from "./config";
 
@@ -30,7 +30,7 @@ function teamInfo(id) {
 
 /**
  * Fills the editor from the save config.
- * opts: { saveName, minimapSupported, customTeam: { name, primary, secondary, logo } | null }
+ * opts: { logos: { teamId: dataUrl }, minimapSupported, customTeam: { name, primary, secondary, logo } | null }
  */
 export function loadTeamEditor(config, opts = {}) {
     minimapSupported = !!opts.minimapSupported;
@@ -43,7 +43,7 @@ export function loadTeamEditor(config, opts = {}) {
         const savedStyle = teams[team.key];
         const style = savedStyle === CUSTOM_STYLE || team.presets.includes(savedStyle) ? savedStyle : (team.presets[0] || team.key);
         const custom = styles[team.id] || {};
-        const logo = opts.saveName ? localStorage.getItem(logoStorageKey(opts.saveName, team.id)) : null;
+        const logo = opts.logos?.[team.id] || null;
         state[team.id] = {
             style,
             custom: {
@@ -100,19 +100,22 @@ export function collectTeamEditor() {
 
 // ------------------------------------------------------------------ rendering
 
+// logoSrc === false: no logo box at all (the "Custom" choice has no icon)
 function optionContent(logoSrc, text) {
     const frag = document.createDocumentFragment();
-    const logoBox = document.createElement("span");
-    logoBox.className = "team-editor-logo-box";
-    if (logoSrc) {
-        const img = document.createElement("img");
-        img.src = logoSrc;
-        img.alt = "";
-        logoBox.appendChild(img);
+    if (logoSrc !== false) {
+        const logoBox = document.createElement("span");
+        logoBox.className = "team-editor-logo-box";
+        if (logoSrc) {
+            const img = document.createElement("img");
+            img.src = logoSrc;
+            img.alt = "";
+            logoBox.appendChild(img);
+        }
+        frag.appendChild(logoBox);
     }
     const label = document.createElement("span");
     label.textContent = text.toUpperCase();
-    frag.appendChild(logoBox);
     frag.appendChild(label);
     return frag;
 }
@@ -158,7 +161,7 @@ function render() {
     const styles = team.isGameCustom ? [CUSTOM_STYLE] : [...(team.presets.length ? team.presets : [team.key]), CUSTOM_STYLE];
     styleButton.dataset.value = s.style;
     styleButton.querySelector(".dropdown-label").replaceChildren(
-        optionContent(styleLogo(team, s.style, s.custom), s.style === CUSTOM_STYLE ? "Custom" : styleDisplayName(team, s.style))
+        s.style === CUSTOM_STYLE ? optionContent(false, "Custom") : optionContent(styleLogo(team, s.style), styleDisplayName(team, s.style))
     );
     styleButton.disabled = styles.length === 1;
     const styleMenu = el("teamEditorStyleMenu");
@@ -167,10 +170,9 @@ function render() {
         const a = document.createElement("a");
         a.className = "redesigned-dropdown-item bold-font team-editor-option";
         a.dataset.value = style;
-        a.appendChild(optionContent(
-            style === CUSTOM_STYLE ? (s.custom.logo || styleLogo(team, team.presets[0] || team.key)) : styleLogo(team, style),
-            style === CUSTOM_STYLE ? "Custom" : styleDisplayName(team, style)
-        ));
+        a.appendChild(style === CUSTOM_STYLE
+            ? optionContent(null, "Custom") // empty logo box: keeps the text aligned with the presets
+            : optionContent(styleLogo(team, style), styleDisplayName(team, style)));
         a.addEventListener("click", () => selectStyle(style));
         styleMenu.appendChild(a);
     }
@@ -186,8 +188,9 @@ function render() {
         nameField.placeholder = team.label;
         const preview = el("teamEditorLogoPreview");
         const previewSrc = s.custom.logo || (team.isGameCustom ? "" : styleLogo(team, team.presets[0] || team.key));
-        preview.classList.toggle("invisible", !previewSrc);
+        preview.classList.toggle("d-none", !previewSrc);
         if (previewSrc) preview.src = previewSrc;
+        el("teamEditorLogoButton").classList.toggle("empty", !previewSrc);
         el("teamEditorLogoReset").classList.toggle("d-none", !s.custom.logo);
         setColorInputs("Primary", s.custom.primary);
         setColorInputs("Secondary", s.custom.secondary);

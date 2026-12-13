@@ -417,11 +417,10 @@
               Customize your grid
             </h5>
             <div class="main-team-changes mb-3" id="teamChanges">
-              <div class="modal-text">Names, logos and colours are <span class="important-text bold-font">VISUAL
-                  AND FOR THE EDITOR ONLY</span>: they <span class="important-text bold-font">DO NOT APPLY TO YOUR SAVE
-                  IN-GAME</span>, except the minimap colour if you choose to override it.</div>
+              <div class="modal-text">Names, logos and colours are <span class="important-text bold-font">FOR THE
+                  EDITOR ONLY</span>: the game doesn't use them, except the minimap colour if you override it.</div>
               <div class="team-editor" id="teamEditor">
-                <div class="team-editor-pickers">
+                <div class="team-editor-row">
                   <div class="team-editor-field">
                     <div class="bold-font title-secondary">Team</div>
                     <div class="dropdown-global">
@@ -446,46 +445,46 @@
                         style="font-family: Formula1;"></ul>
                     </div>
                   </div>
+                  <label class="player-nationality-dont-ask team-editor-minimap" id="teamEditorMinimapRow"
+                    title="Paints this team's dots on the in-game minimap with the colour it has in the editor">
+                    <input class="form-check-input" type="checkbox" id="teamEditorMinimap">
+                    <span>Team colour on minimap</span>
+                  </label>
                 </div>
-                <div class="team-editor-custom d-none" id="teamEditorCustom">
+                <div class="team-editor-row team-editor-custom d-none" id="teamEditorCustom">
                   <div class="team-editor-field">
+                    <div class="bold-font title-secondary">Logo</div>
+                    <div class="team-editor-logo">
+                      <button type="button" class="team-editor-logo-tile" id="teamEditorLogoButton"
+                        title="Upload a logo">
+                        <img id="teamEditorLogoPreview" alt="">
+                        <i class="bi bi-upload"></i>
+                      </button>
+                      <button type="button" class="team-editor-logo-reset d-none" id="teamEditorLogoReset"
+                        title="Use the original logo"><i class="bi bi-x"></i></button>
+                      <input class="d-none" type="file" id="teamEditorLogoInput" accept="image/*">
+                    </div>
+                  </div>
+                  <div class="team-editor-field team-editor-name-field">
                     <div class="bold-font title-secondary">Name</div>
                     <input class="team-editor-name" type="text" id="teamEditorName" maxlength="24"
                       autocomplete="off" spellcheck="false">
                   </div>
                   <div class="team-editor-field">
-                    <div class="bold-font title-secondary">Logo</div>
-                    <div class="logo-and-preview">
-                      <img class="logo-preview team-editor-logo-preview" id="teamEditorLogoPreview" alt="">
-                      <div class="button-with-icon" id="teamEditorLogoButton">
-                        <i class="bi bi-image"></i>
-                        <div class="bold-font">Select image</div>
-                      </div>
-                      <div class="button-with-icon d-none" id="teamEditorLogoReset" title="Use the original logo">
-                        <i class="bi bi-arrow-counterclockwise"></i>
-                      </div>
-                      <input class="d-none" type="file" id="teamEditorLogoInput" accept="image/*">
-                    </div>
-                  </div>
-                  <div class="team-editor-field">
-                    <div class="bold-font title-secondary">Primary color</div>
+                    <div class="bold-font title-secondary">Primary</div>
                     <div class="color-selector">
                       <input class="color-picker" type="color" id="teamEditorPrimary">
                       <input class="color-reader" type="text" id="teamEditorPrimaryText" maxlength="7">
                     </div>
                   </div>
                   <div class="team-editor-field">
-                    <div class="bold-font title-secondary">Secondary color</div>
+                    <div class="bold-font title-secondary">Secondary</div>
                     <div class="color-selector">
                       <input class="color-picker" type="color" id="teamEditorSecondary">
                       <input class="color-reader" type="text" id="teamEditorSecondaryText" maxlength="7">
                     </div>
                   </div>
                 </div>
-                <label class="player-nationality-dont-ask team-editor-minimap" id="teamEditorMinimapRow">
-                  <input class="form-check-input" type="checkbox" id="teamEditorMinimap">
-                  <span>Override minimap color with team color</span>
-                </label>
               </div>
             </div>
             <div class="editor-settings-grid mt-3">
