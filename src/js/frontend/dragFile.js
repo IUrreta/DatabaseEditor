@@ -35,25 +35,20 @@ export const handleDrop = async (event) => {
     body.classList.remove("drag-active");
 
     const item = event.dataTransfer.items[0];
-    
-    // ... el resto de tu lógica de drop ...
-    if (item && item.kind === 'file') {
-        try {
-            const handle = await item.getAsFileSystemHandle();
-            
-            if (handle) {
-                await saveHandleToRecents(handle);
-                const file = await handle.getFile();
-                await processSaveFile(file)
-            } else {
-                const file = item.getAsFile();
-                await processSaveFile(file);
-            }
-        } catch (e) {
-            console.error("Error with file handle:", e);
-            const file = event.dataTransfer.files[0];
-            await processSaveFile(file);
-        }
+    if (!item || item.kind !== 'file') return;
+
+    // Both must be read synchronously: dataTransfer is emptied after the first await
+    const file = item.getAsFile();
+    const handlePromise = item.getAsFileSystemHandle ? item.getAsFileSystemHandle() : Promise.resolve(null);
+
+    // Loading the save must not depend on the recents list (IndexedDB / File System Access can fail or hang)
+    processSaveFile(file);
+
+    try {
+        const handle = await handlePromise;
+        if (handle) await saveHandleToRecents(handle);
+    } catch (e) {
+        console.error("Could not save file to recents:", e);
     }
 };
 

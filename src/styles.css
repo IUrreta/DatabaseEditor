@@ -3401,6 +3401,10 @@ body.mclaren-theme .background {
   pointer-events: none;
 }
 
+.footer.hidden:has(.footer-notification.show) {
+  opacity: 1;
+}
+
 .general-config {
   display: flex;
   flex-direction: row;

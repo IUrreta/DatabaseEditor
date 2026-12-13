@@ -3027,18 +3027,23 @@ function populateRecentHandles(recents) {
         fileName.textContent = handle.name;
         fileName.addEventListener("click", async () => {
             const fileHandle = handle.handle;
-            const hasPermission = await verifyPermission(fileHandle, false);
-
-            if (!hasPermission) {
-                console.error("No permission to access the file:", handle.name);
+            let file;
+            try {
+                const hasPermission = await verifyPermission(fileHandle);
+                if (!hasPermission) {
+                    console.error("No permission to access the file:", handle.name);
+                    return;
+                }
+                file = await withTimeout(fileHandle.getFile(), 3000);
+            } catch (e) {
+                console.error("Could not open recent file:", handle.name, e);
+                new_update_notifications("Couldn't open this recent save. Drag and drop the file or select it manually.", "error");
                 return;
             }
-            const file = await fileHandle.getFile();
-            await saveHandleToRecents(fileHandle);
+            processSaveFile(file);
             handle.lastOpened = new Date();
             updateTimeLabel();
-            processSaveFile(file);
-
+            saveHandleToRecents(fileHandle).catch(e => console.error("Could not save file to recents:", e));
         });
 
         const lastOpened = document.createElement("span");
@@ -3073,10 +3078,18 @@ function populateRecentHandles(recents) {
     });
 }
 
+// File System Access calls can hang without ever resolving in some Chrome versions
+function withTimeout(promise, ms) {
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("File System Access call timed out")), ms))
+    ]);
+}
+
 async function verifyPermission(fileHandle) {
     const options = { mode: 'read' };
 
-    if ((await fileHandle.queryPermission(options)) === 'granted') {
+    if ((await withTimeout(fileHandle.queryPermission(options), 3000)) === 'granted') {
         return true;
     }
 
