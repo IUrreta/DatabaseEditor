@@ -19544,6 +19544,13 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   align-items: baseline;
   transition: color 0.15s ease;
   gap: 5px;
+  white-space: nowrap;
+  min-width: 0;
+}
+.bento-title .bento-subtitle{
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .bento-subtitle{
@@ -19604,6 +19611,12 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   flex-grow: 1;
 }
 
+.bento-split-list .bento-standings-half{
+  /* Both halves share the card and shrink with it, so the right one never sticks out */
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 .bento-split-list .bento-standings-half + .bento-standings-half{
   border-left: 2px solid var(--text-tertiary);
   transition: border-color 0.15s ease;
@@ -19649,8 +19662,55 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 }
 
 .season-review-driver-name{
-  flex-grow: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-general);
+}
+
+/* Records Hub on narrow cards: surnames only (see fitSeasonReviewNames) */
+.bento-driver-standings.surnames-only .season-review-first-name{
+  display: none;
+}
+
+.bento-driver-standings.no-diff .season-review-driver-points.diff,
+.bento-team-standings.no-diff .season-review-team-points.diff{
+  display: none;
+}
+
+/* A two-column list too narrow for its names: one column that scrolls */
+.bento-split-list.single-column{
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: 0;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--white-general) transparent;
+}
+
+.bento-split-list.single-column .bento-standings-half{
+  flex: 0 0 auto;
+  height: auto;
+  justify-content: flex-start;
+  gap: 2px;
+}
+
+.bento-split-list.single-column .bento-standings-half + .bento-standings-half{
+  border-left: none;
+  padding-left: 0;
+  margin-top: 2px;
+}
+
+.bento-split-list.single-column .phantom-row{
+  display: none;
+}
+
+.bento-item.tight .season-review-comparison-row{
+  gap: 3px;
+  padding: 0 3px;
 }
 
 .season-review-driver-position{
@@ -19726,7 +19786,11 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 }
 
 .season-review-team-name{
-  flex-grow: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   text-transform: uppercase;
   color: var(--text-general);
 }
@@ -19915,7 +19979,8 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 }
 
 .season-review-comparison-name{
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -19954,7 +20019,8 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 }
 
 .season-review-qualifying-name{
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -20026,7 +20092,8 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 }
 
 .season-review-wins-name{
-  flex: 1;
+  flex: 1 1 0;
+  min-width: 0;
   font-size: 14px;
   white-space: nowrap;
   overflow: hidden;
@@ -20059,13 +20126,7 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 }
 
 .podiums-teams-list .season-review-wins-name,
-.poles-teams-list .season-review-wins-name,
-.item-8 .bento-split-list .season-review-wins-name{
-  max-width: 135px;
-}
-
-.item-7 .bento-split-list .season-review-wins-name,
-.item-9 .bento-split-list .season-review-wins-name{
+.poles-teams-list .season-review-wins-name{
   max-width: 135px;
 }
 

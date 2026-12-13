@@ -2453,7 +2453,132 @@ function manageSeasonReview(){
     }
 }
 
+// ---- Records Hub: names that do not fit fall back to shorter forms (no wrapping) ----
+// Drivers: full name -> surname -> three-letter code (the editable DriverCode). Teams: ellipsis.
+let seasonReviewDriverCodes = {};
+let seasonReviewFitObserver = null;
+
+function driverShortCode(driverId, surname) {
+    const code = seasonReviewDriverCodes[Number(driverId)];
+    if (code) return String(code).toUpperCase();
+    return String(surname || "").replace(/[^A-Za-zÀ-ÿ]/g, "").slice(0, 3).toUpperCase();
+}
+
+// box: the element that clips (overflow hidden); target: where the text goes
+function markFitName(box, target, full, short) {
+    box.classList.add("fit-name");
+    box._fitName = { target, full, short };
+    target.textContent = full;
+}
+
+const overflowsBox = (el) => el.scrollWidth > el.clientWidth + 1;
+
+// Classes the fitting adds, from the mildest to the strongest
+const FIT_CLASSES = ["surnames-only", "no-diff", "single-column", "tight"];
+
+function cardFitBoxes(card) {
+    return [...card.querySelectorAll(".fit-name")].filter((box) => box.clientWidth > 0);
+}
+
+function cardOverflows(card, selector = ".fit-name, .season-review-team-name, .bento-split-list .season-review-wins-name") {
+    return [...card.querySelectorAll(selector)].some((el) => el.clientWidth > 0 && overflowsBox(el));
+}
+
+// Full names back, then the short form for the whole card if one of them does not fit
+function fitCardNames(card) {
+    const boxes = cardFitBoxes(card);
+    boxes.forEach((box) => { box._fitName.target.textContent = box._fitName.full; });
+    const shortable = boxes.filter((box) => box._fitName.short);
+    if (shortable.some(overflowsBox)) {
+        shortable.forEach((box) => { box._fitName.target.textContent = box._fitName.short; });
+    }
+}
+
+export function fitSeasonReviewNames() {
+    const grid = document.querySelector("#season_viewer .bento-grid");
+    if (!grid || grid.clientWidth === 0) return;
+    grid.querySelectorAll("." + FIT_CLASSES.join(", .")).forEach((el) => el.classList.remove(...FIT_CLASSES));
+    grid.querySelectorAll(".fit-name").forEach((box) => { box._fitName.target.textContent = box._fitName.full; });
+
+    // Drivers standings: first names go, then the gap column, then surnames become codes
+    const driverStandings = grid.querySelector(".bento-driver-standings");
+    if (driverStandings && cardOverflows(driverStandings, ".season-review-driver-name")) {
+        driverStandings.classList.add("surnames-only");
+        if (cardOverflows(driverStandings, ".season-review-driver-name")) driverStandings.classList.add("no-diff");
+    }
+    // Teams standings: the gap column goes, then the names are cut with an ellipsis
+    const teamStandings = grid.querySelector(".bento-team-standings");
+    if (teamStandings && cardOverflows(teamStandings, ".season-review-team-name")) teamStandings.classList.add("no-diff");
+
+    grid.querySelectorAll(".bento-item").forEach((card) => {
+        fitCardNames(card);
+        if (!cardOverflows(card)) return;
+        // Two-column lists that still do not fit become one column that scrolls
+        const split = card.querySelector(".bento-split-list");
+        if (split) {
+            split.classList.add("single-column");
+            fitCardNames(card);
+        }
+        // Head to head: less room between the columns
+        if (card.querySelector(".race-comparison, .quali-comparison")) {
+            card.classList.add("tight");
+            fitCardNames(card);
+        }
+    });
+}
+
+// The lists' heights come from their card's height, so they can only be measured once the
+// Records view is on screen: filled while hidden, the cards measured 0 and the lists kept a
+// fallback height that cut their last row and let them run past the card.
+function refreshSeasonReviewLayout() {
+    const grid = document.querySelector("#season_viewer .bento-grid");
+    if (!grid || grid.clientWidth === 0) return;
+    // Fold the lists first, so each card gets the height the grid gives it and not the one
+    // its content stretched it to
+    const lists = grid.querySelectorAll(".bento-driver-standings, .bento-team-standings, .race-comparison, .quali-comparison, .poles-comparison, .q3-comparison, .q2-comparison");
+    lists.forEach((el) => { el.style.maxHeight = "0px"; if (el.matches(".race-comparison, .quali-comparison")) el.style.height = "0px"; });
+    void grid.offsetHeight;
+    updateDriversStandingsMaxHeight();
+    updateTeamsStandingsMaxHeight();
+    updateComparisonsMaxHeight();
+    updateQualifyingListsMaxHeight();
+    lists.forEach(snapListToRows);
+    fitSeasonReviewNames();
+}
+
+// A list that scrolls shows whole rows only: its height is cut to the last row that fits
+function snapListToRows(el) {
+    if (!el.classList.contains("with-scrollbar")) return;
+    const rows = [...el.children].filter((row) => row.offsetHeight > 0);
+    if (rows.length < 2) return;
+    const first = rows[0].getBoundingClientRect();
+    const step = rows[1].getBoundingClientRect().top - first.top;
+    const available = parseFloat(el.style.maxHeight);
+    if (!(step > 0) || !(available > 0)) return;
+    const visibleRows = Math.max(1, Math.floor((available - first.height) / step) + 1);
+    const height = Math.ceil((visibleRows - 1) * step + first.height + (first.top - el.getBoundingClientRect().top) * 2);
+    if (height >= available) return;
+    el.style.maxHeight = `${height}px`;
+    if (el.style.height) el.style.height = `${height}px`;
+}
+
+function watchSeasonReviewFit() {
+    if (seasonReviewFitObserver || typeof ResizeObserver === "undefined") return;
+    const grid = document.querySelector("#season_viewer .bento-grid");
+    if (!grid) return;
+    let rafId = null;
+    seasonReviewFitObserver = new ResizeObserver(() => {
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => { rafId = null; refreshSeasonReviewLayout(); });
+    });
+    seasonReviewFitObserver.observe(grid);
+    // The cards, and the lists inside them (they narrow when their scrollbar shows up)
+    grid.querySelectorAll(".bento-item, .bento-driver-standings, .bento-team-standings, .race-comparison, .quali-comparison, .poles-comparison, .q3-comparison, .q2-comparison, .bento-standings-half")
+        .forEach((el) => seasonReviewFitObserver.observe(el));
+}
+
 export function populateSeasonReview(data) {
+    seasonReviewDriverCodes = data?.driverCodes || {};
     populateDriversStandingsSeasonReview(data.driversStandings, {
         events: data.events,
         pointsInfo: data.pointsInfo,
@@ -2473,6 +2598,8 @@ export function populateSeasonReview(data) {
     populateDriverOfTheDaySeasonReview(data.driverOfTheDayCounts)
     populatePodiumsTeamsSeasonReview((data.teamPodiumsTotals?.length ? data.teamPodiumsTotals : data.podiumsRecords))
     populatePodiumsDriversSeasonReview(data.podiumsRecords)
+    watchSeasonReviewFit()
+    requestAnimationFrame(refreshSeasonReviewLayout)
 }
 
 function updateRoundsCounterSeasonReview(events) {
@@ -2565,7 +2692,6 @@ function populateComparisonsSeasonReview(comparisons, teamsStandings) {
         name1Div.className = "season-review-comparison-name left";
         const surname1Span = document.createElement("span");
         surname1Span.className = "bold-font";
-        surname1Span.textContent = driver1Surname;
         name1Div.appendChild(surname1Span);
         row.appendChild(name1Div);
 
@@ -2591,12 +2717,13 @@ function populateComparisonsSeasonReview(comparisons, teamsStandings) {
         name2Div.className = "season-review-comparison-name right";
         const surname2Span = document.createElement("span");
         surname2Span.className = "bold-font";
-        surname2Span.textContent = driver2Surname;
         name2Div.appendChild(surname2Span);
         row.appendChild(name2Div);
 
         const driver1Id = Number(item?.driver1Id ?? item?.Driver1ID ?? item?.Driver1Id);
         const driver2Id = Number(item?.driver2Id ?? item?.Driver2ID ?? item?.Driver2Id);
+        markFitName(name1Div, surname1Span, driver1Surname, driverShortCode(driver1Id, driver1Surname));
+        markFitName(name2Div, surname2Span, driver2Surname, driverShortCode(driver2Id, driver2Surname));
         if (driver1Id > 0 && driver2Id > 0) {
             row.addEventListener("click", () => startH2HFromSeasonReview(driver1Id, driver2Id));
         }
@@ -2671,8 +2798,10 @@ function populateDriversStandingsSeasonReview(data, meta = {}) {
         const fullName = news_insert_space(String(driver.DriverName ?? ""));
         const nameParts = fullName.split(" ");
         format_name(fullName, nameParts, nameSpan, surnameSpan, true);
+        nameSpan.classList.add("season-review-first-name");
         nameDiv.appendChild(nameSpan);
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surnameSpan.textContent, driverShortCode(driver.DriverID, surnameSpan.textContent));
         driverDiv.appendChild(nameDiv);
 
         const pointsDiv = document.createElement("div");
@@ -2926,8 +3055,8 @@ function populateQualifyingAnalysisSeasonReview(data) {
         nameDiv.className = "season-review-qualifying-name";
         const surnameSpan = document.createElement("span");
         surnameSpan.className = "bold-font";
-        surnameSpan.textContent = surname;
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surname, driverShortCode(entry?.id, surname));
         row.appendChild(nameDiv);
 
         const countDiv = document.createElement("div");
@@ -3197,8 +3326,8 @@ function populateDriverOfTheDaySeasonReview(data) {
         const surname = fullName.split(" ").pop();
         const surnameSpan = document.createElement("span");
         surnameSpan.className = "bold-font";
-        surnameSpan.textContent = surname;
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surname, driverShortCode(d?.id, surname));
         row.appendChild(nameDiv);
 
         const countDiv = document.createElement("div");
@@ -3355,8 +3484,8 @@ function populatePodiumsDriversSeasonReview(podiumsRecords) {
         const surname = fullName.split(" ").pop();
         const surnameSpan = document.createElement("span");
         surnameSpan.className = "bold-font";
-        surnameSpan.textContent = surname;
         nameDiv.appendChild(surnameSpan);
+        markFitName(nameDiv, surnameSpan, surname, driverShortCode(record?.id, surname));
         row.appendChild(nameDiv);
 
         const countDiv = document.createElement("div");
