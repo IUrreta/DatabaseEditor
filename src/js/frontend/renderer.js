@@ -387,15 +387,20 @@ async function validateSession() {
 // Check for OAuth code
 const urlParams = new URLSearchParams(window.location.search);
 const code = urlParams.get('code');
+const oauthState = urlParams.get('state');
 
 if (code) {
     // Clear the code from URL to prevent re-submission on refresh
     window.history.replaceState({}, document.title, window.location.pathname);
 
-    fetch(`/api/auth/patreon/verify?code=${code}`)
+    const stateQuery = oauthState ? `&state=${encodeURIComponent(oauthState)}` : "";
+    fetch(`/api/auth/patreon/verify?code=${encodeURIComponent(code)}${stateQuery}`)
         .then(res => res.json())
         .then(data => {
-            if (data.success) {
+            if (data.success && data.desktop) {
+                new_update_notifications("Logged in to DB Editor Desktop. You can close this tab.", "success");
+                getUserTier().then(updatePatreonUI);
+            } else if (data.success) {
                 new_update_notifications(`Welcome ${data.user.fullName}! Tier: ${data.tier}`, "success");
 
                 // Update UI

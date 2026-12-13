@@ -1,8 +1,10 @@
 import { getUserTierServer } from "../lib/getUserTierServer.js";
 import { getDailyLimitForTier } from "../lib/rateLimits.js";
 import { redis } from "../lib/redis.js";
+import { handleCors } from "../lib/cors.js";
 
 export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
   try {
     const user = getUserTierServer(req);
 

@@ -1,9 +1,12 @@
 import jwt from 'jsonwebtoken';
 import { serialize } from 'cookie';
 import { getEffectiveTier } from '../../../lib/accessControl.js';
+import { DESKTOP_STATE_PATTERN, desktopLoginKey } from '../../../lib/authToken.js';
+import { redis } from '../../../lib/redis.js';
 
 export default async function handler(req, res) {
-    const { code } = req.query;
+    const { code, state } = req.query;
+    const desktopState = typeof state === 'string' && DESKTOP_STATE_PATTERN.test(state) ? state : null;
     const { PATREON_CLIENT_ID, PATREON_CLIENT_SECRET, PATREON_REDIRECT_URI } = process.env;
 
     if (!code) {
@@ -117,6 +120,18 @@ export default async function handler(req, res) {
             process.env.JWT_SECRET,
             { expiresIn: '30d' }
         );
+
+        if (desktopState) {
+            // Login started from the desktop app: hand the token over to it (api/auth/desktop/poll.js)
+            // instead of logging this browser in.
+            await redis.set(desktopLoginKey(desktopState), token, { ex: 600 });
+            return res.status(200).json({
+                success: true,
+                desktop: true,
+                user: { fullName: patreonUser.name },
+                tier: patreonUser.tier,
+            });
+        }
 
         const serializedCookie = serialize('auth_token', token, {
             httpOnly: true,  // VITAL: Browser JS cannot read this
