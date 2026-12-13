@@ -1066,14 +1066,15 @@ function editContract() {
         posInTeam: futureValues[5]
     }
 
+    // Only free drivers show the future-team badge
+    let driverDiv = document.querySelector('.free-driver[data-driverid="' + driverEditingID + '"]')
+    if (!driverDiv) return;
     if (future_team !== "-1") {
-        let driverDiv = document.querySelector('.free-driver[data-driverid="' + driverEditingID + '"]')
         add_future_team_noti(driverDiv, teamInfo)
         driverDiv.dataset.futureteam = future_team
     }
     else {
-        let driverDiv = document.querySelector('.free-driver[data-driverid="' + driverEditingID + '"]')
-        driverDiv.querySelector(".future-contract-noti").remove()
+        driverDiv.querySelector(".future-contract-noti")?.remove()
         driverDiv.dataset.futureteam = -1
     }
 }

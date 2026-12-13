@@ -5,6 +5,7 @@ export function fetchTeamData(teamID){
         SELECT BuildingID, DegradationValue
         FROM Buildings_HQ
         WHERE TeamID = ?
+        ORDER BY BuildingID
       `, [teamID], 'allRows') || [];
 
       const data = levCon.map(row => [row[0], parseFloat(Number(row[1]).toFixed(2))]);
@@ -251,7 +252,9 @@ export function manage_engine_change(teamID, engineId) {
   if (parseInt(engineId) <= 10){
     const year = queryDB(`SELECT CurrentSeason FROM Player_State`, [], 'singleValue');
     const newEngineManufacturer = queryDB(`SELECT Value FROM Parts_Enum_EngineManufacturers WHERE EngineDesignID = ?`, [engineId], 'singleValue');
-    queryDB(`UPDATE Parts_TeamHistory SET EngineManufacturer = ? WHERE TeamID = ? AND SeasonID = ?`, [newEngineManufacturer, teamID, year], 'run');
+    if (newEngineManufacturer != null) {
+      queryDB(`UPDATE Parts_TeamHistory SET EngineManufacturer = ? WHERE TeamID = ? AND SeasonID = ?`, [newEngineManufacturer, teamID, year], 'run');
+    }
   }
 
   const existingAlloc = queryDB(`SELECT COUNT(1) FROM Custom_Engine_Allocations WHERE teamId = ?`, [teamID], 'singleValue');

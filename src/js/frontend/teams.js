@@ -198,6 +198,7 @@ export function fillLevels(teamData) {
         let level = num % 10;
         let facilityID = Math.floor(num / 10);
         let facility = document.querySelector("#facility" + facilityID)
+        if (!facility) return;
         let indicator = facility.querySelector('.facility-level-indicator')
         
 
@@ -233,8 +234,13 @@ export function fillLevels(teamData) {
     document.querySelector("#confidenceInput").value = teamData[20]
     currYear = teamData[21]
     originalCostCap = Math.abs(teamData[19][0])
+    // F1 Manager 2022 has fewer pit crew stats: hide the panels the save doesn't have
+    document.querySelectorAll(".pit-crew-details .one-stat-panel").forEach(function (panel) {
+        panel.classList.toggle("d-none", !(panel.dataset.crewstat in teamData[22]));
+    })
     for (let key in teamData[22]) {
         let pitCrewStat = document.querySelector(`.pit-crew-details .one-stat-panel[data-crewStat='${key}']`);
+        if (!pitCrewStat) continue;
         let input = pitCrewStat.querySelector("input");
         let value = Math.round(teamData[22][key]);
         if (key === "38") {
@@ -397,6 +403,7 @@ export function gather_pit_crew() {
     let pitCrewStats = document.querySelectorAll(".pit-crew-details .one-stat-panel");
     let result = {};
     pitCrewStats.forEach(function (elem) {
+        if (elem.classList.contains("d-none")) return;
         let key = elem.dataset.crewstat;
         let value = elem.querySelector("input").value.split("%")[0];
         if (key === "38") {
