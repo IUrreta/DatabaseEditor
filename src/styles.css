@@ -1537,7 +1537,8 @@ input[type="checkbox"]:focus {
 .script-view::-webkit-scrollbar,
 #yearMenu::-webkit-scrollbar,
 #recordsSeasonExportMenu::-webkit-scrollbar,
-#regulations .regulations-table-body::-webkit-scrollbar {
+#regulations .regulations-table-body::-webkit-scrollbar,
+.bento-split-list.single-column::-webkit-scrollbar {
   width: 4px;
 }
 
@@ -1569,7 +1570,8 @@ input[type="checkbox"]:focus {
 .script-view::-webkit-scrollbar-thumb,
 #yearMenu::-webkit-scrollbar-thumb,
 #recordsSeasonExportMenu::-webkit-scrollbar-thumb,
-#regulations .regulations-table-body::-webkit-scrollbar-thumb {
+#regulations .regulations-table-body::-webkit-scrollbar-thumb,
+.bento-split-list.single-column::-webkit-scrollbar-thumb {
   background-color: var(--white-general);
   border-radius: 3px;
 }
@@ -1602,7 +1604,8 @@ input[type="checkbox"]:focus {
 .script-view::-webkit-scrollbar-thumb:hover,
 #yearMenu::-webkit-scrollbar-thumb:hover,
 #recordsSeasonExportMenu::-webkit-scrollbar-thumb:hover,
-#regulations .regulations-table-body::-webkit-scrollbar-thumb:hover {
+#regulations .regulations-table-body::-webkit-scrollbar-thumb:hover,
+.bento-split-list.single-column::-webkit-scrollbar-thumb:hover {
   background-color: var(--scrollbar-hover);
 }
 
@@ -19687,8 +19690,10 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   gap: 0;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general) transparent;
+}
+
+.bento-split-list.single-column.scrolls{
+  padding-right: 6px;
 }
 
 .bento-split-list.single-column .bento-standings-half{

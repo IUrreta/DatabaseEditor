@@ -2474,7 +2474,7 @@ function markFitName(box, target, full, short) {
 const overflowsBox = (el) => el.scrollWidth > el.clientWidth + 1;
 
 // Classes the fitting adds, from the mildest to the strongest
-const FIT_CLASSES = ["surnames-only", "no-diff", "single-column", "tight"];
+const FIT_CLASSES = ["surnames-only", "no-diff", "single-column", "scrolls", "tight"];
 
 function cardFitBoxes(card) {
     return [...card.querySelectorAll(".fit-name")].filter((box) => box.clientWidth > 0);
@@ -2517,6 +2517,8 @@ export function fitSeasonReviewNames() {
         const split = card.querySelector(".bento-split-list");
         if (split) {
             split.classList.add("single-column");
+            // Room for the scrollbar only when the column really scrolls
+            if (split.scrollHeight > split.clientHeight + 1) split.classList.add("scrolls");
             fitCardNames(card);
         }
         // Head to head: less room between the columns
