@@ -35,6 +35,9 @@ function quoteIdent(name) {
     return `"${String(name).replace(/"/g, '""')}"`;
 }
 
+// SQLite table and column names are case-insensitive: compare them in lower case.
+const lc = (name) => String(name).toLowerCase();
+
 function readSchema(adapter) {
     const tables = new Map();
     const rows = adapter.all(`SELECT name FROM main.sqlite_master WHERE type = 'table'`);
@@ -42,7 +45,7 @@ function readSchema(adapter) {
         const cols = adapter.all(`PRAGMA main.table_info(${quoteIdent(name)})`).map((c) => ({
             name: c.name, pk: c.pk, notnull: c.notnull, dflt: c.dflt_value,
         }));
-        tables.set(name, cols);
+        tables.set(lc(name), cols);
     }
     return tables;
 }
@@ -69,11 +72,11 @@ function withDefault(col, expr) {
  * Values written to an added column are dropped unless an override maps them back.
  */
 function applyAddColumns(adapter, schema, shim) {
-    const realCols = schema.get(shim.table);
+    const realCols = schema.get(lc(shim.table));
     if (!realCols) return null;
     if (shim.onlyIfColumnCount && realCols.length !== shim.onlyIfColumnCount) return null;
-    const realNames = new Set(realCols.map((c) => c.name));
-    const missing = Object.entries(shim.addColumns).filter(([col]) => !realNames.has(col));
+    const realNames = new Set(realCols.map((c) => lc(c.name)));
+    const missing = Object.entries(shim.addColumns).filter(([col]) => !realNames.has(lc(col)));
     if (missing.length === 0) return null;
 
     const name = shim.table;
@@ -83,7 +86,7 @@ function applyAddColumns(adapter, schema, shim) {
     adapter.exec(`CREATE TEMP VIEW ${q} AS SELECT t.*, ${extra} FROM main.${q} AS t`);
 
     const overrides = shim.overrides || {};
-    const keys = shim.keys && shim.keys.every((k) => realNames.has(k)) ? shim.keys : realCols.map((c) => c.name);
+    const keys = shim.keys && shim.keys.every((k) => realNames.has(lc(k))) ? shim.keys : realCols.map((c) => c.name);
     const match = keys.map((k) => `${quoteIdent(k)} IS OLD.${quoteIdent(k)}`).join(" AND ");
     const insertCols = realCols.map((c) => quoteIdent(c.name)).join(", ");
     const insertVals = realCols.map((c) => withDefault(c, overrides[c.name]?.insert || `NEW.${quoteIdent(c.name)}`)).join(", ");
@@ -109,8 +112,8 @@ function applyAddColumns(adapter, schema, shim) {
  * A write without expressions copies NEW.<SourceCol> (same name in the view).
  */
 function applyMapTable(adapter, schema, shim) {
-    if (schema.has(shim.table) || !schema.has(shim.from)) return null;
-    const sourceCols = new Map(schema.get(shim.from).map((c) => [c.name, c]));
+    if (schema.has(lc(shim.table)) || !schema.has(lc(shim.from))) return null;
+    const sourceCols = new Map(schema.get(lc(shim.from)).map((c) => [c.name, c]));
     const name = shim.table;
     const q = quoteIdent(name);
     const src = quoteIdent(shim.from);
@@ -149,10 +152,16 @@ function applyMapTable(adapter, schema, shim) {
 
 /** Feature the game doesn't have: an empty TEMP TABLE so queries return nothing. */
 function applyEmptyTable(adapter, schema, shim) {
-    if (schema.has(shim.table)) return null;
+    if (schema.has(lc(shim.table))) return null;
     dropTempObject(adapter, shim.table);
     adapter.exec(`CREATE TEMP TABLE ${quoteIdent(shim.table)} (${shim.columns})`);
     return `${shim.table} (empty)`;
+}
+
+/** F1 Manager 2024 added Countries.CountryID; 2022 and 2023 saves don't have it. */
+function isCurrentGameSchema(schema) {
+    const countries = schema.get("countries");
+    return Boolean(countries && countries.some((c) => lc(c.name) === "countryid"));
 }
 
 /**
@@ -161,6 +170,9 @@ function applyEmptyTable(adapter, schema, shim) {
  */
 export function applySchemaCompat(adapter, shims = COMPAT_SHIMS) {
     const schema = readSchema(adapter);
+    // A 2024 save is what the editor is written for: never touch it, even if some
+    // column it never had matches a shim (each shim only targets older layouts).
+    if (isCurrentGameSchema(schema)) return [];
     const applied = [];
     for (const shim of shims) {
         let result = null;
