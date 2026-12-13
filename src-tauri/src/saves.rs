@@ -174,7 +174,8 @@ fn backup_save(path: &Path) -> Result<Option<PathBuf>, String> {
                 .collect()
         })
         .unwrap_or_default();
-    existing.sort_by(|a, b| b.0.cmp(&a.0));
+    // Copies can inherit the original save's modification time. Always keep this backup.
+    existing.sort_by_key(|(modified, path)| (path != &backup, std::cmp::Reverse(*modified)));
     for (_, old) in existing.into_iter().skip(BACKUPS_TO_KEEP) {
         let _ = fs::remove_file(old);
     }

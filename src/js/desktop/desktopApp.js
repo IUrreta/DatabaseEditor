@@ -3,6 +3,7 @@
 //  - Writes edited saves back in place (the native side keeps a backup).
 //  - Watches the folders: the list refreshes and the open save reloads when the game saves.
 import { invoke } from "@tauri-apps/api/core";
+import { check } from "@tauri-apps/plugin-updater";
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog, ask } from "@tauri-apps/plugin-dialog";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -16,7 +17,7 @@ const CUSTOM_FOLDERS_KEY = "desktop.customSaveFolders";
 const MAX_LISTED_SAVES = 12;
 const GAME_CHECK_INTERVAL_MS = 5000;
 const RELOAD_ATTEMPTS = 3;
-const RELEASES_API = "https://api.github.com/repos/IUrreta/DatabaseEditor/releases/latest";
+let checkingUpdates = false;
 
 let folders = [];          // [{ game, path, exists, custom }]
 let saves = [];            // [{ path, name, folder, size, modified }]
@@ -42,15 +43,14 @@ export async function initDesktop() {
     pollGameRunning();
     setInterval(pollGameRunning, GAME_CHECK_INTERVAL_MS);
     checkForUpdates();
+    window.addEventListener("online", checkForUpdates);
+    setInterval(checkForUpdates, 6 * 60 * 60 * 1000);
 }
 
 // ---------------------------------------------------------------- landing page
 
 function adaptLandingTexts() {
-    const heroTitle = document.querySelector(".hero-title");
-    if (heroTitle && heroTitle.firstChild && heroTitle.firstChild.nodeType === Node.TEXT_NODE) {
-        heroTitle.firstChild.textContent = "DB Editor";
-    }
+    document.querySelector(".hero-platform").textContent = "Desktop";
     const downloadIcon = document.getElementById("downloadSave") || document.querySelector(".download-save-button");
     if (downloadIcon) downloadIcon.title = "Save changes to the game folder";
 }
@@ -368,28 +368,33 @@ function updateBadge() {
 
 // ---------------------------------------------------------------- updates
 
-function compareVersions(a, b) {
-    const pa = String(a).replace(/^v/, "").split(/[.-]/).map((n) => parseInt(n, 10) || 0);
-    const pb = String(b).replace(/^v/, "").split(/[.-]/).map((n) => parseInt(n, 10) || 0);
-    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-        const diff = (pa[i] || 0) - (pb[i] || 0);
-        if (diff !== 0) return diff;
-    }
-    return 0;
-}
-
 async function checkForUpdates() {
-    try {
-        const response = await fetch(RELEASES_API);
-        if (!response.ok) return;
-        const release = await response.json();
-        if (release?.tag_name && compareVersions(release.tag_name, APP_VERSION) > 0) {
-            new_update_notifications(
-                `DB Editor ${release.tag_name} is available. <a href="${release.html_url}" target="_blank">Download it</a>`,
-                "success"
-            );
-        }
-    } catch {
-        // Offline: nothing to do.
+  if (checkingUpdates || isSaveDirty() || !navigator.onLine) return;
+  checkingUpdates = true;
+  let update;
+  try {
+    update = await check({ timeout: 10000 });
+    if (!update || isSaveDirty()) return;
+
+    const accepted = await ask(
+      `DB Editor ${update.version} is available. Download it now? The editor will close to install the update.`,
+      { title: "DB Editor update", okLabel: "Update now", cancelLabel: "Later" }
+    );
+    if (!accepted) return;
+
+    new_update_notifications("Downloading DB Editor update...", "success");
+    await update.download();
+    if (isSaveDirty()) {
+      new_update_notifications("Update postponed. Save your changes and reopen DB Editor to update.", "warning");
+      return;
     }
+    await update.install();
+  } catch (error) {
+    // Checking can fail offline or before the first signed release is published.
+    if (update) new_update_notifications("Update failed. Reopen DB Editor to try again.", "warning");
+    console.warn("[Desktop] Updater:", error);
+  } finally {
+    checkingUpdates = false;
+    await update?.close().catch(() => {});
+  }
 }

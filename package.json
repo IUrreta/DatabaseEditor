@@ -1,9 +1,10 @@
 {
   "name": "Database Editor F1 Manager",
-  "version": "3.6.3",
+  "version": "3.7.0",
   "description": "A tool that will let you edit your save file from F1 Manager games",
   "main": "main.js",
   "scripts": {
+    "test": "node tools/test-updater.mjs",
     "dev": "node dev-server.js",
     "dev:desktop": "node dev-server.js desktop",
     "build": "node build-webpack.js production",
@@ -27,6 +28,7 @@
     "@tauri-apps/api": "^2.13.0",
     "@tauri-apps/plugin-dialog": "^2.9.0",
     "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "@upstash/redis": "^1.35.7",
     "@vercel/analytics": "^1.5.0",
     "@vercel/speed-insights": "^1.2.0",

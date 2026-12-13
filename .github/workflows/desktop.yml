@@ -40,13 +40,32 @@ jobs:
         working-directory: src-tauri
         run: cargo test
 
+      - name: Validate release settings
+        if: github.event_name == 'release'
+        env:
+          SIGNING_CONFIGURED: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
+        shell: pwsh
+        run: |
+          if ($env:SIGNING_CONFIGURED -ne 'true') {
+            throw "Configure TAURI_SIGNING_PRIVATE_KEY in repository Actions secrets"
+          }
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($env:GITHUB_REF_NAME -notin @($version, "v$version")) {
+            throw "Release tag must match package.json version ($version)"
+          }
+
       - name: Build installers
         uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name == 'release' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
         with:
+          args: ${{ github.event_name == 'release' && '--config src-tauri/tauri.release.conf.json' || '' }}
+          uploadUpdaterJson: ${{ github.event_name == 'release' }}
+          updaterJsonPreferNsis: true
           # Attach to the published release; on manual runs only upload workflow artifacts.
           releaseId: ${{ github.event_name == 'release' && github.event.release.id || '' }}
+          tagName: ${{ github.event_name == 'release' && github.event.release.tag_name || '' }}
           uploadWorkflowArtifacts: ${{ github.event_name != 'release' }}
           workflowArtifactNamePattern: 'DB-Editor-[version]-windows-[bundle]'
-          releaseAssetNamePattern: 'DB-Editor-[version]-windows-[arch][setup][ext]'
+          releaseAssetNamePattern: 'DB-Editor-windows-x64[setup][ext]'

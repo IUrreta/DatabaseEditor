@@ -27,6 +27,13 @@
       "csp": null
     }
   },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1NDE4ODQ4MzMzMjc3REUKUldUZWR6SXpTSWhCOVk0alNRN1QzNFlieG1Wdm42VEllY3Q0RUhzOFN6ME9pMXp3YytLWWNSRE4K",
+      "endpoints": ["https://github.com/IUrreta/DatabaseEditor/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  },
   "bundle": {
     "active": true,
     "targets": ["nsis", "msi"],
