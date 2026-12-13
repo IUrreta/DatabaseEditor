@@ -1,0 +1,3 @@
+# Rust/Tauri desktop sources and build output: not part of the web deploy,
+# and vercel dev must not watch them (cargo rewrites target/ while it builds).
+src-tauri
