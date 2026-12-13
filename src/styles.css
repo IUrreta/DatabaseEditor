@@ -1538,7 +1538,9 @@ input[type="checkbox"]:focus {
 #yearMenu::-webkit-scrollbar,
 #recordsSeasonExportMenu::-webkit-scrollbar,
 #regulations .regulations-table-body::-webkit-scrollbar,
-.bento-split-list.single-column::-webkit-scrollbar {
+.bento-split-list.single-column::-webkit-scrollbar,
+.player-nationality-menu::-webkit-scrollbar,
+.main-editStats-section::-webkit-scrollbar {
   width: 4px;
 }
 
@@ -1571,7 +1573,9 @@ input[type="checkbox"]:focus {
 #yearMenu::-webkit-scrollbar-thumb,
 #recordsSeasonExportMenu::-webkit-scrollbar-thumb,
 #regulations .regulations-table-body::-webkit-scrollbar-thumb,
-.bento-split-list.single-column::-webkit-scrollbar-thumb {
+.bento-split-list.single-column::-webkit-scrollbar-thumb,
+.player-nationality-menu::-webkit-scrollbar-thumb,
+.main-editStats-section::-webkit-scrollbar-thumb {
   background-color: var(--white-general);
   border-radius: 3px;
 }
@@ -1605,7 +1609,9 @@ input[type="checkbox"]:focus {
 #yearMenu::-webkit-scrollbar-thumb:hover,
 #recordsSeasonExportMenu::-webkit-scrollbar-thumb:hover,
 #regulations .regulations-table-body::-webkit-scrollbar-thumb:hover,
-.bento-split-list.single-column::-webkit-scrollbar-thumb:hover {
+.bento-split-list.single-column::-webkit-scrollbar-thumb:hover,
+.player-nationality-menu::-webkit-scrollbar-thumb:hover,
+.main-editStats-section::-webkit-scrollbar-thumb:hover {
   background-color: var(--scrollbar-hover);
 }
 
@@ -2148,8 +2154,6 @@ input.comparing-tag {
   max-height: 320px;
   overflow: auto;
   max-width: 200px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general) transparent;
 }
 
 .redesigned-dropdown-item.nationality-item {
@@ -6496,8 +6500,6 @@ body.light-theme .flag-header img {
   color: var(--white-general);
   height: 660px;
   border-radius: 10px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general);
   box-shadow: var(--shadow-s);
   margin-right: 14px;
   overflow-x: hidden;
@@ -10116,11 +10118,6 @@ body.og-theme .records-list {
 .news-options-context-textarea::-webkit-scrollbar-thumb:hover {
   background-color: var(--scrollbar-hover);
   cursor: default !important;
-}
-
-#sessionResultsGpList {
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general) transparent;
 }
 
 .session-results-scroll .redesigned-dropdown-item {
@@ -17446,8 +17443,6 @@ body.default-theme .news-article-date {
   width: 100%;
   max-height: 280px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--white-general) transparent;
 }
 
 .player-nationality-menu .redesigned-dropdown-item {
