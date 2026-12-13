@@ -14,6 +14,7 @@
     "crop:faces": "node scripts/crop-face-images.js",
     "tauri": "tauri",
     "desktop:dev": "tauri dev",
+    "desktop:dev:api": "tauri dev --config src-tauri/tauri.api-dev.conf.json",
     "desktop:build": "tauri build",
     "check:save": "node tools/check-save-compat.mjs"
   },
