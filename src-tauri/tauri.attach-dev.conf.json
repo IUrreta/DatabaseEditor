@@ -1,0 +1,6 @@
+{
+  "build": {
+    "devUrl": "http://localhost:8000",
+    "beforeDevCommand": ""
+  }
+}

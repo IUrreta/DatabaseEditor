@@ -24,13 +24,20 @@ export async function saveHandleToRecents(handle) {
     
     recents = recents.filter(r => r.name !== handle.name);
     
-    recents.unshift({
+    const newEntry = {
         name: handle.name,
-        handle: handle, 
+        handle: handle,
         lastOpened: new Date()
-    });
+    };
+    recents.unshift(newEntry);
 
-    await set('recentFiles', recents);
+    try {
+        await set('recentFiles', recents);
+    } catch (e) {
+        // Old stored handles can become unserializable after a browser update; start the list over
+        console.error("Could not write recents list, resetting it:", e);
+        await set('recentFiles', [newEntry]);
+    }
 }
 
 export async function getRecentHandles() {

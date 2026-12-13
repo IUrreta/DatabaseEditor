@@ -1,4 +1,5 @@
 import { team_dict, combined_dict, races_names, names_full, countries_data, logos_disc, lightColors, part_full_names, CUSTOM_NEWS_TYPE_META, CUSTOM_NEWS_INVESTMENT_COUNTRIES, CUSTOM_NEWS_DSQ_COMPONENTS, CUSTOM_NEWS_ENGINE_CHANGE_AREAS, CUSTOM_NEWS_ADUO_QUARTERS, CUSTOM_NEWS_IMAGE_FILES } from "./config";
+import { getCustomTeamLogo } from "./teamCustomization.js";
 import { Command } from "../backend/command";
 import { getCircuitInfo } from "../backend/scriptUtils/newsUtils";
 import newsPromptsTemaplates from "../../data/news/news_prompts_templates.json";
@@ -13,6 +14,7 @@ import { marked } from 'marked';
 import TurndownService from "turndown";
 import DOMPurify from "dompurify";
 import bootstrap from "bootstrap/dist/js/bootstrap.bundle.min.js";
+import { apiFetch } from "../platform/api.js";
 
 const newsGrid = document.querySelector('.news-grid');
 const newsModalEl = document.getElementById('newsModal');
@@ -3236,7 +3238,7 @@ async function contextualizeSeasonReview(newData) {
 
 
 async function askGenAI(messages, opts = {}) {
-  const response = await fetch("/api/ask-llm", {
+  const response = await apiFetch("/api/ask-llm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -3757,7 +3759,7 @@ function manage_overlay(imageContainer, overlay, data, image) {
     else {
       overlayDiv.style.background = teamColor;
       let value = logos_disc[teamId];
-      if (teamId === 2 || teamId === 6) {
+      if ((teamId === 2 || teamId === 6) && !getCustomTeamLogo(teamId)) {
         value = value.replace(".png", "2.png");
       }
 

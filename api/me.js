@@ -1,9 +1,12 @@
 import jwt from 'jsonwebtoken';
 import { getEffectiveTier } from '../lib/accessControl.js';
+import { getAuthToken } from '../lib/authToken.js';
+import { handleCors } from '../lib/cors.js';
 
 export default function handler(req, res) {
-    // Vercel parses the cookie string automatically into req.cookies
-    const { auth_token } = req.cookies;
+    if (handleCors(req, res)) return;
+    // Cookie on the web (Vercel parses it into req.cookies), bearer token in the desktop app
+    const auth_token = getAuthToken(req);
 
     if (!auth_token) {
         return res.json({

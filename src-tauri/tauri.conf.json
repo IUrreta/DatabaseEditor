@@ -1,0 +1,61 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "DB Editor F1 Manager",
+  "mainBinaryName": "DB Editor",
+  "version": "../package.json",
+  "identifier": "com.iurreta.dbeditor",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:3000",
+    "beforeDevCommand": "npm run dev:desktop",
+    "beforeBuildCommand": "npm run build:desktop"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "DB Editor - F1 Manager",
+        "width": 1600,
+        "height": 960,
+        "minWidth": 1200,
+        "minHeight": 720,
+        "center": true,
+        "maximized": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEY1NDE4ODQ4MzMzMjc3REUKUldUZWR6SXpTSWhCOVk0alNRN1QzNFlieG1Wdm42VEllY3Q0RUhzOFN6ME9pMXp3YytLWWNSRE4K",
+      "endpoints": ["https://github.com/IUrreta/DatabaseEditor/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "IUrreta",
+    "category": "Utility",
+    "shortDescription": "Save editor for F1 Manager 22, 23 and 24",
+    "longDescription": "Open source editor for F1 Manager save files. Reads your saves straight from the game folder, works offline and refreshes when the game saves.",
+    "copyright": "LGPL-3.0-or-later",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "displayLanguageSelector": false,
+        "languages": ["English", "Spanish"]
+      }
+    }
+  }
+}

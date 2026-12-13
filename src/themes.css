@@ -104,13 +104,6 @@
     --background-general: #110f24;
     --slight-contrast: #797599;
     --white-general: #f3f3f3;
-    --tech-grid-color: var(--text-general);
-    --tech-grid-line: color-mix(in srgb, var(--tech-grid-color) 2%, transparent);
-    --glow-x: 50%;
-    --glow-y: 0px;
-    --tech-grid-highlight-color: var(--new-primary);
-    --tech-grid-highlight-opacity: 0.54;
-    --tech-grid-highlight-radius: 240px;
     --gold-gradient-text: #f3f3f3;
 
 
@@ -373,8 +366,6 @@ body.light-theme {
     --augment-buttons-hover: #aaaaaa;
 
     --white-general: #131313;
-    --tech-grid-color: var(--text-general);
-    --tech-grid-line: color-mix(in srgb, var(--tech-grid-color) 5%, transparent);
     --dark-text: #444444;
     --disabled-text: #888888;
     --modal-text: #666666;
@@ -394,7 +385,6 @@ body.light-theme {
     --switch-border-on: var(--new-primary);
     --switch-border-off: var(--text-general);
 
-    --tech-grid-highlight-color: var(--new-primary);
 
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
@@ -516,8 +506,6 @@ body.og-theme {
     --switch-border-on: var(--new-secondary);
     --switch-border-off: var(--text-general);
 
-    --tech-grid-color: transparent;
-    --tech-grid-line: transparent;
 
     --augment-buttons-bg: #5f5c77;
     --augment-buttons-hover: #64617d;
@@ -529,7 +517,6 @@ body.og-theme {
     --table-default-odd: #3c3952;
     --table-header: #252335;
 
-    --tech-grid-highlight-color: var(--new-primary);
 
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
@@ -622,8 +609,6 @@ body.f1cc-theme {
     --switch-border-on: var(--new-primary);
     --switch-border-off: var(--text-general);
 
-    --tech-grid-color: var(--text-general);
-    --tech-grid-line: color-mix(in srgb, var(--tech-grid-color) 2%, transparent);
 
     --augment-buttons-bg: #3e4556;
     --augment-buttons-hover: #4d566b;
@@ -635,7 +620,6 @@ body.f1cc-theme {
     --table-default-odd: #1c2028;
     --table-header: #2c3340;
 
-    --tech-grid-highlight-color: var(--new-primary);
 
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
@@ -764,7 +748,6 @@ body.vaporwave-theme {
     --scrollbar-hover: color-mix(in srgb, var(--white-general) 70%, var(--elements));
     --session-results-hover: #3a1488;
 
-    --tech-grid-highlight-color: var(--new-primary);
 
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
@@ -845,7 +828,6 @@ body.nightly-theme {
 
     --primary-gradient: linear-gradient(to right, var(--new-primary) 0%, #ffb38c 100%);
 
-    --tech-grid-highlight-color: var(--new-primary);
 }
 
 body.ferrari-theme {
@@ -898,7 +880,6 @@ body.ferrari-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #cbbdc1;
     --text-tertiary: #a89299;
     --switch-border-on: var(--new-primary);
@@ -955,7 +936,6 @@ body.redbull-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #c1cce6;
     --text-tertiary: #92a2c8;
     --switch-border-on: var(--new-primary);
@@ -1012,7 +992,6 @@ body.mercedes-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #b8d6d3;
     --text-tertiary: #85aba6;
     --switch-border-on: var(--new-primary);
@@ -1069,7 +1048,6 @@ body.astonmartin-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #b9d0c8;
     --text-tertiary: #89a9a0;
     --switch-border-on: var(--new-primary);
@@ -1126,7 +1104,6 @@ body.audi-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #d8c6ca;
     --text-tertiary: #b59ea4;
     --switch-border-on: var(--new-primary);
@@ -1183,7 +1160,6 @@ body.vcarb-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #c8d4e8;
     --text-tertiary: #9fb1cd;
     --switch-border-on: var(--new-primary);
@@ -1240,7 +1216,6 @@ body.williams-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #c8d7ee;
     --text-tertiary: #9fb7d6;
     --switch-border-on: var(--new-primary);
@@ -1297,7 +1272,6 @@ body.haas-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #d1d1da;
     --text-tertiary: #a7a7b5;
     --switch-border-on: var(--new-primary);
@@ -1354,7 +1328,6 @@ body.alpine-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #d8c6d8;
     --text-tertiary: #b59eb5;
     --switch-border-on: var(--new-primary);
@@ -1411,7 +1384,6 @@ body.mclaren-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #d2c1b7;
     --text-tertiary: #b0978a;
     --switch-border-on: var(--new-primary);
@@ -1469,7 +1441,6 @@ body.gcr-theme {
     --new-primary-background-dropdown: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
     --new-primary-background-dropdown-items: color-mix(in srgb, var(--new-primary) 45%, var(--elements));
     --new-primary-transparent: color-mix(in srgb, var(--new-primary) 25%, var(--elements));
-    --tech-grid-highlight-color: var(--new-primary);
     --text-secondary: #b4c0cc;
     --text-tertiary: #7f8b98;
     --switch-border-on: var(--new-primary);

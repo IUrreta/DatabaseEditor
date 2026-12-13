@@ -203,19 +203,17 @@ export function checkAndFixContract(driverID, teamID) {
 }
 
 export function transferJuniorDriver(driverID,newTeamID, posInTeam, yearIteration = "24") {
-  const teamHasDriverInPosition = queryDB(`SELECT StaffID FROM Staff_Contracts WHERE TeamID = ? AND PosInTeam = ? AND ContractType = 0`,[newTeamID,posInTeam],"singleValue");
+  // Junior teams also contract race engineers and other staff at PosInTeam 1/2,
+  // so only a driver contract counts as occupying the seat.
+  const teamHasDriverInPosition = queryDB(`
+    SELECT con.StaffID FROM Staff_Contracts con
+    JOIN Staff_DriverData dri ON dri.StaffID = con.StaffID
+    WHERE con.TeamID = ? AND con.PosInTeam = ? AND con.ContractType = 0 AND con.StaffID != ?`,
+    [newTeamID, posInTeam, driverID], "singleValue");
   if (teamHasDriverInPosition) {
-    //remove that driver from the team
-    queryDB(`DELETE FROM Staff_Contracts WHERE StaffID = ? AND TeamID = ? AND ContractType = 0`,[teamHasDriverInPosition,newTeamID],'run');
-    queryDB(`UPDATE Staff_DriverData SET AssignedCarNumber = NULL WHERE StaffID = ?`,[teamHasDriverInPosition],'run');
-    queryDB(`UPDATE Staff_DriverData SET FeederSeriesAssignedCarNumber = NULL WHERE StaffID = ?`,[teamHasDriverInPosition],'run');
+    releaseJuniorDriver(teamHasDriverInPosition);
   }
-  //check if the driver has a contract with another team that is in between 11 and 31 (both included)
-  const hasJunioorContract = queryDB(`SELECT TeamID FROM Staff_Contracts WHERE StaffID = ? AND ContractType = 0 AND TeamID > 10 AND TeamID < 32`,[driverID],"singleValue");
-  if (hasJunioorContract) {
-    queryDB(`DELETE FROM Staff_Contracts WHERE StaffID = ? AND TeamID = ? AND ContractType = 0`,[driverID,hasJunioorContract],'run');
-    queryDB(`UPDATE Staff_DriverData SET FeederSeriesAssignedCarNumber = NULL WHERE StaffID = ?`,[driverID],'run');
-  }
+  releaseJuniorDriver(driverID);
   //add the driver to the new team
   const day = queryDB("SELECT Day FROM Player_State",[],"singleValue");
   const year = queryDB("SELECT CurrentSeason FROM Player_State",[],"singleValue");
@@ -243,7 +241,7 @@ export function transferJuniorDriver(driverID,newTeamID, posInTeam, yearIteratio
       [contractValues.staffID,contractValues.teamID,contractValues.posInTeam,contractValues.startDay,contractValues.endSeason,contractValues.salary,contractValues.startingBonus,contractValues.raceBonus,contractValues.raceBonusTargetPos],'run'
     );
   }
-  queryDB(`UPDATE Staff_DriverData SET AssignedCarNumber = ? WHERE StaffID = ?`,[contractValues.posInTeam,driverID],'run');
+  // The game only uses FeederSeriesAssignedCarNumber for junior seats; AssignedCarNumber is the F1 car
   queryDB(`UPDATE Staff_DriverData SET FeederSeriesAssignedCarNumber = ? WHERE StaffID = ?`,[contractValues.posInTeam,driverID],'run');
   rearrangeDriverEngineerPairings(contractValues.teamID);
   //if teamid is less than 22, then its 2, if more is 3
@@ -257,6 +255,169 @@ export function transferJuniorDriver(driverID,newTeamID, posInTeam, yearIteratio
     queryDB(`INSERT INTO Races_DriverStandings VALUES (?, ?, 0, ?, 0, 0, ?)`,[year,driverID,positionInStandings,juniorFormula],'run');
   }
 
+}
+
+/**
+ * Removes a driver's F2/F3 seat. Any F1 contract they hold (e.g. as an affiliate) is kept.
+ * @returns {number|null} the junior team they left
+ */
+export function releaseJuniorDriver(driverID) {
+  const juniorTeamID = queryDB(`SELECT TeamID FROM Staff_Contracts WHERE StaffID = ? AND ContractType = 0 AND TeamID BETWEEN 11 AND 31`, [driverID], "singleValue");
+  if (!juniorTeamID) return null;
+  queryDB(`DELETE FROM Staff_Contracts WHERE StaffID = ? AND ContractType = 0 AND TeamID BETWEEN 11 AND 31`, [driverID], 'run');
+  queryDB(`UPDATE Staff_DriverData SET FeederSeriesAssignedCarNumber = NULL WHERE StaffID = ?`, [driverID], 'run');
+  return juniorTeamID;
+}
+
+const JUNIOR_SERIES = {
+  2: { first: 11, last: 21, seats: 2 },
+  3: { first: 22, last: 31, seats: 3 },
+};
+
+export function juniorSeriesOfTeam(teamID) {
+  const id = Number(teamID);
+  if (id >= 11 && id <= 21) return 2;
+  if (id >= 22 && id <= 31) return 3;
+  return null;
+}
+
+/** The driver's F2/F3 seat, if any: { teamID, posInTeam }. */
+export function fetchJuniorSeat(driverID) {
+  const row = queryDB(`
+    SELECT TeamID, PosInTeam FROM Staff_Contracts
+    WHERE StaffID = ? AND ContractType = 0 AND TeamID BETWEEN 11 AND 31
+    ORDER BY PosInTeam LIMIT 1`, [driverID], "singleRow");
+  return row ? { teamID: Number(row[0]), posInTeam: Number(row[1]) } : null;
+}
+
+/**
+ * F1 Manager 24 lets a driver be an F1 reserve/affiliate and race in F2/F3 at the same time.
+ * Earlier games allow a single current contract per person (UNIQUE StaffID, ContractType).
+ */
+function juniorAllowsF1Reserves() {
+  return String(getGlobals().yearIteration) === "24";
+}
+
+/**
+ * Whether the driver's F1 contract keeps them out of F2/F3: a race seat (1 or 2) always does;
+ * a reserve/affiliate contract only before F1 Manager 24.
+ */
+export function hasF1RaceSeat(driverID) {
+  const positions = juniorAllowsF1Reserves() ? "AND PosInTeam IN (1, 2)" : "";
+  return Boolean(queryDB(`
+    SELECT 1 FROM Staff_Contracts
+    WHERE StaffID = ? AND ContractType = 0 AND (TeamID BETWEEN 1 AND 10 OR TeamID = 32) ${positions}`,
+    [driverID], "singleValue"));
+}
+
+/**
+ * Puts a driver in an F2/F3 seat. If the seat is taken by a driver of the same series and
+ * the moving driver already had a seat in that series, the two swap seats; otherwise the
+ * previous occupant is left without a seat.
+ * @returns {{ ok: boolean, error?: string, swappedWith?: number }}
+ */
+export function assignJuniorSeat(driverID, teamID, posInTeam, yearIteration = "24") {
+  const series = juniorSeriesOfTeam(teamID);
+  if (!series || posInTeam < 1 || posInTeam > JUNIOR_SERIES[series].seats) {
+    return { ok: false, error: "That seat doesn't exist" };
+  }
+  if (hasF1RaceSeat(driverID)) {
+    return {
+      ok: false,
+      error: juniorAllowsF1Reserves()
+        ? "Drivers with an F1 race seat can't race in F2 or F3"
+        : "In this game a driver with an F1 contract can't race in F2 or F3",
+    };
+  }
+  const from = fetchJuniorSeat(driverID);
+  if (from && from.teamID === Number(teamID) && from.posInTeam === Number(posInTeam)) {
+    return { ok: true };
+  }
+  const occupant = queryDB(`
+    SELECT con.StaffID FROM Staff_Contracts con
+    JOIN Staff_DriverData dri ON dri.StaffID = con.StaffID
+    WHERE con.TeamID = ? AND con.PosInTeam = ? AND con.ContractType = 0 AND con.StaffID != ?`,
+    [teamID, posInTeam, driverID], "singleValue");
+
+  transferJuniorDriver(driverID, teamID, posInTeam, yearIteration);
+  if (occupant && from && juniorSeriesOfTeam(from.teamID) === series) {
+    transferJuniorDriver(occupant, from.teamID, from.posInTeam, yearIteration);
+    return { ok: true, swappedWith: occupant };
+  }
+  return { ok: true };
+}
+
+/**
+ * Current F2 (formula 2) or F3 (formula 3) grid: every team with its seats, plus the
+ * drivers that could take a seat (not retired, no F1 race seat, not in this series yet).
+ */
+export function fetchJuniorGrid(formula) {
+  const series = JUNIOR_SERIES[Number(formula)];
+  if (!series) return null;
+
+  const seatRows = queryDB(`
+    SELECT con.TeamID, con.PosInTeam, bas.StaffID, bas.FirstName, bas.LastName
+    FROM Staff_Contracts con
+    JOIN Staff_DriverData dri ON dri.StaffID = con.StaffID
+    JOIN Staff_BasicData bas ON bas.StaffID = con.StaffID
+    WHERE con.ContractType = 0 AND con.TeamID BETWEEN ? AND ?
+    ORDER BY con.TeamID, con.PosInTeam`, [series.first, series.last], "allRows") || [];
+
+  const teams = [];
+  for (let id = series.first; id <= series.last; id++) {
+    teams.push({ teamID: id, seats: series.seats, drivers: {} });
+  }
+  for (const [teamID, pos, staffID, firstName, lastName] of seatRows) {
+    const team = teams[teamID - series.first];
+    if (!team || pos < 1 || pos > series.seats || team.drivers[pos]) continue;
+    team.drivers[pos] = { id: staffID, ...juniorDriverName(firstName, lastName), ...fetchDriverTeams(staffID) };
+  }
+
+  const poolRows = queryDB(`
+    SELECT bas.StaffID, bas.FirstName, bas.LastName
+    FROM Staff_DriverData dri
+    JOIN Staff_BasicData bas ON bas.StaffID = dri.StaffID
+    LEFT JOIN Staff_GameData gam ON gam.StaffID = dri.StaffID
+    WHERE COALESCE(gam.Retired, 0) = 0
+      AND bas.FirstName NOT LIKE '%Placeholder%'
+      AND NOT EXISTS (
+        SELECT 1 FROM Staff_Contracts c WHERE c.StaffID = dri.StaffID AND c.ContractType = 0
+          AND ((c.TeamID BETWEEN 1 AND 10 OR c.TeamID = 32) AND (c.PosInTeam IN (1, 2) OR ?)
+            OR c.TeamID BETWEEN ? AND ?))`,
+    [juniorAllowsF1Reserves() ? 0 : 1, series.first, series.last], "allRows") || [];
+  // Drivers racing in the other junior series first, then F1 reserves/affiliates, then free agents
+  const rank = d => d.juniorTeamID ? 0 : d.f1TeamID ? 1 : 2;
+  const pool = poolRows
+    .map(([id, firstName, lastName]) => ({ id, ...juniorDriverName(firstName, lastName), ...fetchDriverTeams(id) }))
+    .sort((a, b) => rank(a) - rank(b) || (a.juniorTeamID || 0) - (b.juniorTeamID || 0) || a.lastName.localeCompare(b.lastName));
+
+  return { formula: Number(formula), teams, pool };
+}
+
+function juniorDriverName(firstNameKey, lastNameKey) {
+  const decode = (key, pattern) => {
+    if (typeof key !== "string") return "";
+    if (key.includes("STRING_LITERAL")) {
+      const m = key.match(/\|([^|]+)\|/);
+      return m ? m[1] : "";
+    }
+    const m = key.match(pattern);
+    return m ? m[1].replace(/\d$/, "") : "";
+  };
+  return {
+    firstName: decode(firstNameKey, /StaffName_Forename_(?:Male|Female)_(\w+)/),
+    lastName: decode(lastNameKey, /StaffName_Surname_(\w+)/),
+  };
+}
+
+/** F1 team (as affiliate/reserve) and F2/F3 team a driver is contracted to, if any. */
+function fetchDriverTeams(driverID) {
+  const f1TeamID = queryDB(`
+    SELECT TeamID FROM Staff_Contracts
+    WHERE StaffID = ? AND ContractType = 0 AND (TeamID BETWEEN 1 AND 10 OR TeamID = 32)
+    ORDER BY PosInTeam LIMIT 1`, [driverID], "singleValue");
+  const junior = fetchJuniorSeat(driverID);
+  return { f1TeamID: f1TeamID ?? null, juniorTeamID: junior ? junior.teamID : null };
 }
 
 export function hireDriver(type,driverID,teamID,position,salary = "",startingBonus = "",raceBonus = "",raceBonusPos = "",yearEnd = "",yearIteration = "24") {

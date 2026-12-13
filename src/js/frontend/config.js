@@ -1,4 +1,5 @@
 import { countries_abreviations } from '../backend/scriptUtils/countries';
+import { getFlagUrl } from './flags.js';
 
 // calendar
 export let codes_dict = {
@@ -460,7 +461,7 @@ export function loadSaveTracks(tracks) {
     const countryCode = countries_abreviations[countryName];
     const flag = trackFlagsByCountry[country]
       || flagsByCountry.get(country)
-      || (countryCode ? `https://flagcdn.com/${countryCode.toLowerCase()}.svg` : '../assets/images/unknown-track.svg');
+      || (countryCode ? getFlagUrl(countryCode) : '../assets/images/unknown-track.svg');
     races_map[trackId] = code;
     races_names[trackId] = shortName;
     invertedRacesMap[code] = trackId;

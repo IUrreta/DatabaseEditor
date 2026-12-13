@@ -2,6 +2,7 @@
 import { gamePill, editorPill, setSaveName, new_update_notifications, setIsShowingNotification } from "./renderer.js";
 import { saveHandleToRecents, getRecentHandles } from "./recentsManager.js";
 import { Command } from "../backend/command.js";
+import { setCurrentSaveSource, markSaveClean } from "../platform/index.js";
 
 let carAnalysisUtils = null;
 export const dbWorker = new Worker(new URL('../backend/worker.js', import.meta.url));
@@ -34,25 +35,20 @@ export const handleDrop = async (event) => {
     body.classList.remove("drag-active");
 
     const item = event.dataTransfer.items[0];
-    
-    // ... el resto de tu lógica de drop ...
-    if (item && item.kind === 'file') {
-        try {
-            const handle = await item.getAsFileSystemHandle();
-            
-            if (handle) {
-                await saveHandleToRecents(handle);
-                const file = await handle.getFile();
-                await processSaveFile(file)
-            } else {
-                const file = item.getAsFile();
-                await processSaveFile(file);
-            }
-        } catch (e) {
-            console.error("Error with file handle:", e);
-            const file = event.dataTransfer.files[0];
-            await processSaveFile(file);
-        }
+    if (!item || item.kind !== 'file') return;
+
+    // Both must be read synchronously: dataTransfer is emptied after the first await
+    const file = item.getAsFile();
+    const handlePromise = item.getAsFileSystemHandle ? item.getAsFileSystemHandle() : Promise.resolve(null);
+
+    // Loading the save must not depend on the recents list (IndexedDB / File System Access can fail or hang)
+    processSaveFile(file);
+
+    try {
+        const handle = await handlePromise;
+        if (handle) await saveHandleToRecents(handle);
+    } catch (e) {
+        console.error("Could not save file to recents:", e);
     }
 };
 
@@ -64,7 +60,55 @@ dropDiv.addEventListener("drop", handleDrop);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
 
-export async function processSaveFile(file) {
+function showSaveDate(isoDate) {
+    const dateObj = new Date(isoDate);
+    const day = dateObj.getDate();
+    const month = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(dateObj);
+    const year = dateObj.getFullYear();
+    const completeDay = day + (day % 10 == 1 && day != 11 ? "st" : day % 10 == 2 && day != 12 ? "nd" : day % 10 == 3 && day != 13 ? "rd" : "th");
+
+    document.querySelector("#dateDay").textContent = completeDay;
+    document.querySelector("#dateMonth").textContent = month;
+    document.querySelector("#dateYear").textContent = year;
+}
+
+/** Parses a .sav in the worker and makes it the active database. */
+export function loadSaveIntoWorker(file) {
+    return new Promise((resolve, reject) => {
+        const handler = (msg) => {
+            if (msg.data.command && msg.data.command !== "loadDB") return;
+            if (msg.data.responseMessage === "Database loaded") {
+                dbWorker.removeEventListener("message", handler);
+                console.log("[Main Thread] Database loaded in Worker");
+                showSaveDate(msg.data.content);
+                resolve();
+            } else if (msg.data.error) {
+                dbWorker.removeEventListener("message", handler);
+                console.error("[Main Thread] Error loading DB:", msg.data.error);
+                reject(new Error(msg.data.error));
+            }
+        };
+        dbWorker.addEventListener("message", handler);
+        dbWorker.postMessage({ command: 'loadDB', data: { file: file } });
+    });
+}
+
+/**
+ * Replaces the open save with a newer version of it (e.g. the game saved again)
+ * and refreshes every view, keeping the editor open.
+ */
+export async function reloadSaveFile(file, source = null) {
+    await loadSaveIntoWorker(file);
+    setCurrentSaveSource(source);
+    markSaveClean();
+    new Command("saveSelected", {}).execute();
+}
+
+/**
+ * @param {File} file - The .sav file.
+ * @param {{path: string}|null} source - Where it was read from (desktop app), null for uploads.
+ */
+export async function processSaveFile(file, source = null) {
     if (!file) return;
 
     // --- Validaciones de archivo ---
@@ -76,47 +120,24 @@ export async function processSaveFile(file) {
         );
         return;
     } else if (file.name.split('.').pop() === "sav") {
-        
+
         const footerNotification = document.querySelector('.footer-notification');
         if (footerNotification && footerNotification.classList.contains('error')) {
             footerNotification.classList.remove('show');
             setIsShowingNotification(false);
         }
-        
+
         setSaveName(file.name);
+        setCurrentSaveSource(source);
+        markSaveClean();
 
         // 1. Ponemos el icono en modo SPINNER
         await updateStatusUI('loading');
 
-        // 2. Definimos la tarea de carga
-        const dbLoadTask = new Promise((resolve, reject) => {
-            dbWorker.postMessage({ command: 'loadDB', data: { file: file } });
-
-            dbWorker.onmessage = (msg) => {
-                if (msg.data.responseMessage === "Database loaded") {
-                    console.log("[Main Thread] Database loaded in Worker");
-                    const dateObj = new Date(msg.data.content);
-                    const day = dateObj.getDate();
-                    const month = new Intl.DateTimeFormat('en-US', { month: 'long' }).format(dateObj);
-                    const year = dateObj.getFullYear();
-                    const completeDay = day + (day % 10 == 1 && day != 11 ? "st" : day % 10 == 2 && day != 12 ? "nd" : day % 10 == 3 && day != 13 ? "rd" : "th");
-                    
-                    document.querySelector("#dateDay").textContent = completeDay;
-                    document.querySelector("#dateMonth").textContent = month;
-                    document.querySelector("#dateYear").textContent = year;
-
-                    resolve(); 
-                } else if (msg.data.error) {
-                    console.error("[Main Thread] Error loading DB:", msg.data.error);
-                    reject(new Error(msg.data.error));
-                }
-            };
-        });
-
-        // 3. Ejecutamos: Carga + Espera
+        // 2-3. Carga + Espera
         try {
             await Promise.all([
-                dbLoadTask,
+                loadSaveIntoWorker(file),
                 wait(2000)
             ]);
 
@@ -136,6 +157,7 @@ export async function processSaveFile(file) {
 
             document.querySelector(".script-selector").classList.remove("hidden");
             document.querySelector(".footer").classList.remove("hidden");
+            document.dispatchEvent(new CustomEvent("dbeditor:save-opened", { detail: { name: file.name, source } }));
 
         } catch (error) {
             console.error("Error en el proceso:", error);

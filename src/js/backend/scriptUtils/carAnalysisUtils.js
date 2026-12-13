@@ -952,6 +952,11 @@ export function getPartStatsDict(carDict) {
 export function calculateCarAttributes(contributors, partsStats) {
     const attributesDict = {};
     // Ajuste: partsStats[16] = (20000 - partsStats[15]) / 20  (como en el .py)
+    if (partsStats[15] === undefined) {
+        // F1 Manager 2022 parts have no weight stat: assume standard weight (Value 500 per part,
+        // as inserted for new designs) so weight-dependent attributes stay neutral.
+        partsStats[15] = Object.values(carConstants.lifespan_factors).reduce((sum, f) => sum + 500 * f, 0);
+    }
     partsStats[16] = (20000 - partsStats[15]) / 20;
 
     for (const attribute in contributors) {

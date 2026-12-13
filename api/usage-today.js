@@ -1,8 +1,10 @@
 import { getUserTierServer } from "../lib/getUserTierServer.js";
 import { getDailyLimitForTier } from "../lib/rateLimits.js";
 import { redis } from "../lib/redis.js";
+import { handleCors } from "../lib/cors.js";
 
 export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
   try {
     const user = getUserTierServer(req);
 
@@ -22,8 +24,8 @@ export default async function handler(req, res) {
     used = Number(used);
 
     const percentage = limit > 0
-      ? Math.min(100, Math.round((used / limit) * 100))
-      : 0;
+      ? Math.min(100, Math.floor((used / limit) * 100))
+      : 100;
 
     return res.status(200).json({
       used,

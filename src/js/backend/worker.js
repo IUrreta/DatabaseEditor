@@ -3,8 +3,7 @@ import {
   fetchTeamsStandingsWithPositionChange,
   fetchDrivers, fetchStaff, fetchEngines, fetchYear, fetchDriverNumbers, checkCustomTables, checkYearSave,
   fetchOneDriverSeasonResults, fetchOneTeamSeasonResults, fetchEventsDoneFrom, updateCustomEngines, fetchDriversPerYear, fetchDriverContracts,
-  fetchJuniorTeamDriverNames,
-  editEngines, updateCustomConfig, fetchCustomConfig,
+  editEngines, updateCustomConfig, fetchCustomConfig, updateTeamLogos,
   fetch2025ModData, check2025ModCompatibility,
   fetchPointsRegulations,
   fetchSessionResults,
@@ -14,17 +13,18 @@ import {
   fetchCustomSeasonResultsPackage,
   fetchSeasonYearsForRecordsExport,
   exportSeasonsRecordsArchive,
-  importSeasonsRecordsArchive
+  importSeasonsRecordsArchive,
+  setDriverOfTheDay
 } from "./scriptUtils/dbUtils";
 import { getPerformanceAllTeams, getPerformanceAllTeamsSeason, getAttributesAllTeams, getPerformanceAllCars, getAttributesAllCars, getAttributesAllTeamsExpertise, getAttributesAllCarsExpertise, getAttributesAllTeamsNextSeasonCar, getAttributesAllCarsNextSeasonCar, getAduoEngineUpgradeRaceIds, setMinPowerUnitCondition, setAllPowerUnitCondition } from "./scriptUtils/carAnalysisUtils"
-import { setDatabase, getMetadata, getDatabase } from "./dbManager";
+import { setDatabase, getMetadata, getDatabase, queryDB } from "./dbManager";
 import { fetchHead2Head, fetchHead2HeadTeam } from "./scriptUtils/head2head";
 import { editTeam, fetchTeamData } from "./scriptUtils/editTeamUtils";
 import { overwritePerformanceTeam, updateItemsForDesignDict, fitLoadoutsDict, getPartsFromTeam, getUnitValueFromParts, getAllPartsFromTeam, getMaxDesign, getUnitValueFromOnePart, deleteCustomEngineAndReassign, getTeamExpertise, getTeamNextSeasonCarExpertise, updateTeamExpertise, updateTeamNextSeasonExpertise, getTeamPowerUnitConditionData, updateTeamPowerUnitCondition, adjustTeamOverallToTarget, copyTeamPerformance, syncSeasonDesignsToLatest } from "./scriptUtils/carAnalysisUtils";
 import { setGlobals, getGlobals } from "./commandGlobals";
 import { editAge, editGeneratedStaffBasicData, editMarketability, editName, editRetirement, editSuperlicense, editCode, editMentality, editStats, setAllDriversStatsTo85 } from "./scriptUtils/eidtStatsUtils";
 import { editCalendar, fetchCalendar, fetchPreviousSeasonCalendar, fetchTrackMetadata } from "./scriptUtils/calendarUtils";
-import { fireDriver, hireDriver, swapDrivers, editContract, futureContract, transferJuniorDriver, CONTRACT_PLACEHOLDERS_24 } from "./scriptUtils/transferUtils";
+import { fireDriver, hireDriver, swapDrivers, editContract, futureContract, CONTRACT_PLACEHOLDERS_24, fetchJuniorGrid, assignJuniorSeat, releaseJuniorDriver } from "./scriptUtils/transferUtils";
 import {
   change2024Standings, changeDriverLineUps, changeStats, removeFastestLap, timeTravelWithData, manageAffiliates, changeRaces, manageStandings,
   insertStaff2025, manageFeederSeries, changeDriverEngineerPairs, updatePerofmrnace2025, fixes_mod
@@ -351,10 +351,17 @@ function buildCustomRaceSessionPayload(year, raceId, sessionKey) {
 const createdDraftStaffIds = new Map();
 
 // Diccionario de comandos
+function postJuniorGridAndDrivers(formula, postMessage) {
+  postMessage({ responseMessage: "Junior grid fetched", content: fetchJuniorGrid(formula) });
+  const yearData = checkYearSave();
+  postMessage({ responseMessage: "Drivers fetched", content: fetchDrivers(yearData[0]) });
+}
+
 const workerCommands = {
   loadDB: async (data, postMessage) => {
     const SQL = await initSqlJs({
-      locateFile: file => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.wasm',
+      // Bundled next to the worker (copied by webpack) so saves can be opened offline
+      locateFile: file => new URL(file, self.location.href).href,
       wasmMemory: new WebAssembly.Memory({ initial: 1024, maximum: 2048 })
     });
 
@@ -410,6 +417,10 @@ const workerCommands = {
 
     const yearData = checkYearSave();
     postMessage({ responseMessage: "Game Year", content: yearData });
+    // F1 Manager 2022 runs through the "23" code paths (see compat/), but the UI hides
+    // what it can't do. Its staff live in Staff_CommonData, which later games split.
+    const isGame22 = Boolean(queryDB(`SELECT 1 FROM main.sqlite_master WHERE name = 'Staff_CommonData'`, [], 'singleValue'));
+    postMessage({ responseMessage: "Game edition", content: isGame22 ? "22" : yearData[0] });
 
     checkCustomTables(yearData[0]);
     repairLegacyFreezeDevelopment();
@@ -480,7 +491,7 @@ const workerCommands = {
 
     const wasError2025 = fixes_mod();
     if (wasError2025) {
-      postMessage({ responseMessage: "Mod fixes", content: "", noti_msg: "An error in the 2025 DLC has been automatically fixed", unlocksDownload: true });
+      postMessage({ responseMessage: "Mod fixes", content: "", noti_msg: "An error in the 2025 DLC has been automatically fixed", unlocksDownload: true, autoChange: true });
     }
 
     fetchSeasonResults(year, true, true, 1);
@@ -670,16 +681,6 @@ const workerCommands = {
     const contract = fetchDriverContracts(data.driverID);
     postMessage({ responseMessage: "Contract fetched", content: contract });
   },
-  juniorTeamDriversRequest: (data, postMessage) => {
-    const teamID = Number(data.teamID);
-    if (teamID < 11 || teamID > 31) {
-      postMessage({ responseMessage: "Error", error: "Invalid junior team id" });
-      return;
-    }
-
-    const driverNames = fetchJuniorTeamDriverNames(teamID);
-    postMessage({ responseMessage: "Junior team drivers fetched", content: { teamID, driverNames } });
-  },
   partRequest: (data, postMessage) => {
     const partValues = getUnitValueFromOnePart(data.designID);
     postMessage({ responseMessage: "Part values fetched", content: partValues });
@@ -776,6 +777,11 @@ const workerCommands = {
   createDraftStaff: (data, postMessage) => {
     // A second save of the same draft (e.g. double click before the list refreshes) must not insert it again
     if (createdDraftStaffIds.has(data.draftId)) return;
+    if (queryDB(`SELECT 1 FROM main.sqlite_master WHERE name = 'Staff_CommonData'`, [], 'singleValue')) {
+      // F1 Manager 2022 stores staff in a different layout: creating people there isn't supported yet
+      postMessage({ responseMessage: "ERROR", content: ["ERROR", "Creating new drivers or staff isn't supported for F1 Manager 2022 saves"] });
+      return;
+    }
     const res = createDraftStaff(data);
     createdDraftStaffIds.set(data.draftId, res.staffId);
     const isDriver = data.typeStaff === "0";
@@ -1070,6 +1076,11 @@ const workerCommands = {
       unlocksDownload: true
     });
   },
+  // Logos older versions kept in the browser, moved into the save the first time it is opened
+  moveTeamLogosToSave: (data, postMessage) => {
+    updateTeamLogos(data.logos);
+    postMessage({ responseMessage: "Team logos moved", unlocksDownload: true, autoChange: true });
+  },
   fireDriver: (data, postMessage) => {
     fireDriver(data.driverID, data.teamID);
     postMessage({
@@ -1088,19 +1099,35 @@ const workerCommands = {
       unlocksDownload: true
     });
   },
-  juniorTransfer(data, postMessage) {
-    transferJuniorDriver(data.driverID, data.teamID, data.posInTeam, getGlobals().yearIteration);
+  juniorGridRequest(data, postMessage) {
+    postMessage({ responseMessage: "Junior grid fetched", content: fetchJuniorGrid(data.formula) });
+  },
+  juniorSeatAssign(data, postMessage) {
+    const result = assignJuniorSeat(data.driverID, data.teamID, data.posInTeam, getGlobals().yearIteration);
+    if (!result.ok) {
+      postMessage({ responseMessage: "ERROR", content: ["ERROR", result.error] });
+      postMessage({ responseMessage: "Junior grid fetched", content: fetchJuniorGrid(data.formula) });
+      return;
+    }
     postMessage({
       responseMessage: "Junior driver transferred",
-      noti_msg: `Succesfully transferred ${data.driver} to ${data.team}`,
+      noti_msg: result.swappedWith
+        ? `Succesfully swapped ${data.driver} and ${data.otherDriver || "the other driver"}`
+        : `Succesfully transferred ${data.driver} to ${data.team}`,
       isEditCommand: true,
       unlocksDownload: true
     });
-
-    const yearData = checkYearSave();
-
-    const drivers = fetchDrivers(yearData[0]);
-    postMessage({ responseMessage: "Drivers fetched", content: drivers });
+    postJuniorGridAndDrivers(data.formula, postMessage);
+  },
+  juniorSeatRelease(data, postMessage) {
+    releaseJuniorDriver(data.driverID);
+    postMessage({
+      responseMessage: "Junior driver released",
+      noti_msg: `${data.driver} no longer has a seat in F${data.formula}`,
+      isEditCommand: true,
+      unlocksDownload: true
+    });
+    postJuniorGridAndDrivers(data.formula, postMessage);
   },
   autoContract: (data, postMessage) => {
     hireDriver("auto", data.driverID, data.teamID, data.position, getGlobals().yearIteration);
@@ -1304,7 +1331,8 @@ const workerCommands = {
         responseMessage: "News fetched",
         noti_msg: "News generated successfully",
         content: { newsList, turningPointState, yearsAvailable, doublePointsBug },
-        unlocksDownload: true
+        unlocksDownload: true,
+        autoChange: true
       });
     } catch (e) {
       console.error("ERROR COMPLETO:", e);
@@ -1536,7 +1564,7 @@ const workerCommands = {
     try {
       const { lsNewsTxt, lsTPTxt } = data || {};
       const res = migrateLegacyData(lsNewsTxt, lsTPTxt);
-      postMessage({ responseMessage: "Migration done", status: res, noti_msg: "Migration completed successfully", isEditCommand: true, unlocksDownload: true });
+      postMessage({ responseMessage: "Migration done", status: res, noti_msg: "Migration completed successfully", isEditCommand: true, unlocksDownload: true, autoChange: true });
     } catch (e) {
       console.error("Migration error (worker):", e);
       postMessage({ responseMessage: "Error", error: e.message });
@@ -1579,6 +1607,13 @@ const workerCommands = {
     const sessionKey = data?.sessionKey;
     const isSprint = data?.isSprint;
     const res = editRaceResults(raceId, edits, { sessionKey, isSprint });
+    if (res.ok && data?.dotdDriverId) {
+      const dotd = setDriverOfTheDay(raceId, data.dotdDriverId);
+      if (!dotd.ok) {
+        res.ok = false;
+        res.error = dotd.error;
+      }
+    }
     postMessage({
       responseMessage: res.ok ? "Race results updated" : "Error",
       noti_msg: res.ok ? "Race results updated" : (res.error || "Failed to update race results"),
