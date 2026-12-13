@@ -3511,66 +3511,6 @@ export function fetchDriverContracts(id) {
   return [currentContract, futureContract, juniorFormulasContract, isDriver, daySeason ? daySeason[1] : null];
 }
 
-function formatStaffNameFromLocKeys(firstNameLocKey, lastNameLocKey) {
-  let firstName = "";
-  let lastName = "";
-
-  if (typeof firstNameLocKey === "string") {
-    if (!firstNameLocKey.includes("STRING_LITERAL")) {
-      const m = firstNameLocKey.match(/StaffName_Forename_(?:Male|Female)_(\w+)/);
-      firstName = m ? removeNumber(m[1]) : "";
-    } else {
-      const m = firstNameLocKey.match(/\|([^|]+)\|/);
-      firstName = m ? m[1] : "";
-    }
-  }
-
-  if (typeof lastNameLocKey === "string") {
-    if (!lastNameLocKey.includes("STRING_LITERAL")) {
-      const m = lastNameLocKey.match(/StaffName_Surname_(\w+)/);
-      lastName = m ? removeNumber(m[1]) : "";
-    } else {
-      const m = lastNameLocKey.match(/\|([^|]+)\|/);
-      lastName = m ? m[1] : "";
-    }
-  }
-
-  return `${firstName} ${lastName}`.trim();
-}
-
-export function fetchJuniorTeamDriverNames(teamId) {
-  const maxCars = (teamId >= 11 && teamId <= 21) ? 2 : (teamId >= 22 && teamId <= 31) ? 3 : 0;
-  if (!maxCars) return [];
-
-  const rows = queryDB(`
-      SELECT bas.FirstName, bas.LastName, con.PosInTeam
-      FROM Staff_BasicData bas
-      JOIN Staff_DriverData dri ON bas.StaffID = dri.StaffID
-      JOIN Staff_Contracts con ON bas.StaffID = con.StaffID
-      WHERE con.ContractType = 0
-        AND con.TeamID = ?
-      ORDER BY con.PosInTeam, bas.LastName, bas.FirstName
-    `, [teamId], 'allRows') || [];
-
-  const byPos = new Map();
-
-  rows.forEach(([firstName, lastName, posInTeam]) => {
-    const pos = Number(posInTeam);
-    if (pos < 1 || pos > maxCars) return;
-    if (byPos.has(pos)) return;
-
-    const name = formatStaffNameFromLocKeys(firstName, lastName);
-    byPos.set(pos, name || "Free driver");
-  });
-
-  const result = [];
-  for (let pos = 1; pos <= maxCars; pos++) {
-    result.push({ name: byPos.get(pos) || "Free driver", posInTeam: pos });
-  }
-
-  return result;
-}
-
 export function checkCustomTables(year) {
   let createdEnginesList = false;
   let createdEnginesStats = false;

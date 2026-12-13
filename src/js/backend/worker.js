@@ -3,7 +3,6 @@ import {
   fetchTeamsStandingsWithPositionChange,
   fetchDrivers, fetchStaff, fetchEngines, fetchYear, fetchDriverNumbers, checkCustomTables, checkYearSave,
   fetchOneDriverSeasonResults, fetchOneTeamSeasonResults, fetchEventsDoneFrom, updateCustomEngines, fetchDriversPerYear, fetchDriverContracts,
-  fetchJuniorTeamDriverNames,
   editEngines, updateCustomConfig, fetchCustomConfig,
   fetch2025ModData, check2025ModCompatibility,
   fetchPointsRegulations,
@@ -24,7 +23,7 @@ import { overwritePerformanceTeam, updateItemsForDesignDict, fitLoadoutsDict, ge
 import { setGlobals, getGlobals } from "./commandGlobals";
 import { editAge, editGeneratedStaffBasicData, editMarketability, editName, editRetirement, editSuperlicense, editCode, editMentality, editStats, setAllDriversStatsTo85 } from "./scriptUtils/eidtStatsUtils";
 import { editCalendar, fetchCalendar, fetchPreviousSeasonCalendar, fetchTrackMetadata } from "./scriptUtils/calendarUtils";
-import { fireDriver, hireDriver, swapDrivers, editContract, futureContract, transferJuniorDriver, CONTRACT_PLACEHOLDERS_24, fetchJuniorGrid, assignJuniorSeat, releaseJuniorDriver } from "./scriptUtils/transferUtils";
+import { fireDriver, hireDriver, swapDrivers, editContract, futureContract, CONTRACT_PLACEHOLDERS_24, fetchJuniorGrid, assignJuniorSeat, releaseJuniorDriver } from "./scriptUtils/transferUtils";
 import {
   change2024Standings, changeDriverLineUps, changeStats, removeFastestLap, timeTravelWithData, manageAffiliates, changeRaces, manageStandings,
   insertStaff2025, manageFeederSeries, changeDriverEngineerPairs, updatePerofmrnace2025, fixes_mod
@@ -681,16 +680,6 @@ const workerCommands = {
     const contract = fetchDriverContracts(data.driverID);
     postMessage({ responseMessage: "Contract fetched", content: contract });
   },
-  juniorTeamDriversRequest: (data, postMessage) => {
-    const teamID = Number(data.teamID);
-    if (teamID < 11 || teamID > 31) {
-      postMessage({ responseMessage: "Error", error: "Invalid junior team id" });
-      return;
-    }
-
-    const driverNames = fetchJuniorTeamDriverNames(teamID);
-    postMessage({ responseMessage: "Junior team drivers fetched", content: { teamID, driverNames } });
-  },
   partRequest: (data, postMessage) => {
     const partValues = getUnitValueFromOnePart(data.designID);
     postMessage({ responseMessage: "Part values fetched", content: partValues });
@@ -1103,20 +1092,6 @@ const workerCommands = {
       isEditCommand: true,
       unlocksDownload: true
     });
-  },
-  juniorTransfer(data, postMessage) {
-    transferJuniorDriver(data.driverID, data.teamID, data.posInTeam, getGlobals().yearIteration);
-    postMessage({
-      responseMessage: "Junior driver transferred",
-      noti_msg: `Succesfully transferred ${data.driver} to ${data.team}`,
-      isEditCommand: true,
-      unlocksDownload: true
-    });
-
-    const yearData = checkYearSave();
-
-    const drivers = fetchDrivers(yearData[0]);
-    postMessage({ responseMessage: "Drivers fetched", content: drivers });
   },
   juniorGridRequest(data, postMessage) {
     postMessage({ responseMessage: "Junior grid fetched", content: fetchJuniorGrid(data.formula) });

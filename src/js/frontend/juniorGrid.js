@@ -2,7 +2,7 @@
 import interact from 'interactjs';
 import { Command } from "../backend/command.js";
 import { combined_dict, logos_disc, team_dict, f2_teams, f3_teams } from "./config";
-import { format_name, requestJuniorContractTab } from "./transfers";
+import { format_name } from "./transfers";
 
 const transfersPage = document.getElementById("driver_transfers");
 const f1Layout = document.getElementById("transfersMainLayout");
@@ -175,26 +175,27 @@ function createDriverPill(driver, formula, seated) {
     nameContainer.append(first, last);
     pill.appendChild(nameContainer);
 
-    const iconBox = document.createElement("div");
-    iconBox.className = "custom-icon";
-    const icon = document.createElement("i");
-    icon.className = "bi bi-pencil-square";
-    icon.title = "Edit contract";
-    icon.addEventListener("click", (e) => {
-        e.stopPropagation();
-        openContractModal(driver.id);
-    });
-    iconBox.appendChild(icon);
-    pill.appendChild(iconBox);
+    // Seats are handled by dragging; the pencil edits the F1 reserve/affiliate contract, if any
+    if (driver.f1TeamID) {
+        const iconBox = document.createElement("div");
+        iconBox.className = "custom-icon";
+        const icon = document.createElement("i");
+        icon.className = "bi bi-pencil-square";
+        icon.title = "Edit F1 contract";
+        icon.addEventListener("click", (e) => {
+            e.stopPropagation();
+            openContractModal(driver.id);
+        });
+        iconBox.appendChild(icon);
+        pill.appendChild(iconBox);
+    }
     return pill;
 }
 
 /** Same contract modal as the F1 grid: it lives on the driver's (hidden) F1 pill. */
 function openContractModal(driverID) {
     const f1Icon = document.querySelector(`#transfersMainLayout .free-driver[data-driverid="${driverID}"] .custom-icon i`);
-    if (!f1Icon) return;
-    requestJuniorContractTab();
-    f1Icon.click();
+    f1Icon?.click();
 }
 
 function applyNameFilter() {
