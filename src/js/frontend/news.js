@@ -13,6 +13,7 @@ import { marked } from 'marked';
 import TurndownService from "turndown";
 import DOMPurify from "dompurify";
 import bootstrap from "bootstrap/dist/js/bootstrap.bundle.min.js";
+import { apiFetch } from "../platform/api.js";
 
 const newsGrid = document.querySelector('.news-grid');
 const newsModalEl = document.getElementById('newsModal');
@@ -3236,7 +3237,7 @@ async function contextualizeSeasonReview(newData) {
 
 
 async function askGenAI(messages, opts = {}) {
-  const response = await fetch("/api/ask-llm", {
+  const response = await apiFetch("/api/ask-llm", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({

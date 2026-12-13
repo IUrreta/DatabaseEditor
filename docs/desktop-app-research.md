@@ -284,3 +284,19 @@ src/js/platform/
 - Firma: [Microsoft – Opciones de firma de código](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), [Artifact Signing quickstart](https://learn.microsoft.com/en-us/azure/artifact-signing/quickstart), [Artifact Signing GA](https://techcommunity.microsoft.com/blog/microsoft-security-blog/simplifying-code-signing-for-windows-apps-artifact-signing-ga/4482789), [SignPath Foundation](https://signpath.org/), [SignPath – condiciones](https://signpath.org/terms), [Certum Open Source Code Signing](https://shop.certum.eu/open-source-code-signing-code.html)
 - Microsoft Store: [Registro gratuito para desarrolladores individuales (sept. 2025)](https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/), [Primeros pasos en la Store](https://learn.microsoft.com/en-us/windows/apps/publish/faq/get-started-with-the-microsoft-store)
 - PWA / File System Observer: [Chrome – origin trial de File System Observer](https://developer.chrome.com/blog/file-system-observer), [MDN – FileSystemObserver](https://developer.mozilla.org/docs/Web/API/FileSystemObserver)
+
+## Implementado: APIs en la app de escritorio
+
+- La app llama a las funciones de `api/` del sitio desplegado (`DESKTOP_API_BASE` en
+  `webpack.config.js`; se puede cambiar con la variable `DBEDITOR_API_BASE` al compilar).
+  En `npm run desktop:dev:api` usa el mismo origen que `vercel dev`.
+- `lib/cors.js` permite los orígenes de la app (`http(s)://tauri.localhost`, `tauri://localhost`)
+  y `lib/authToken.js` acepta la sesión como cookie (web) o como `Authorization: Bearer` (app).
+- Login de Patreon: la app genera un `state` de un solo uso (`desktop_` + 32 hex) y abre
+  `api/auth/patreon/login?state=…` en el navegador del sistema. Patreon devuelve el `state` a
+  la web, que llama a `verify` con él; `verify` guarda el token en Redis 10 minutos en vez de
+  poner la cookie, y la app lo recoge una sola vez en `api/auth/desktop/poll`. No hace falta
+  deep link ni registrar otra URL de redirección en Patreon.
+- El token se guarda en `localStorage` de la app; cerrar sesión lo borra.
+- Pie de página (solo escritorio): indicador Connected/Offline que consulta `api/ping` cada
+  30 s y al recuperar la red o el foco.

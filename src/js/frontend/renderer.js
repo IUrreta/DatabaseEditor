@@ -16,6 +16,7 @@ import {
 } from './transfers';
 import { load_calendar, updatePreviousSeasonCalendarIcon } from './calendar';
 import { renderJuniorGrid, resetJuniorView } from './juniorGrid';
+import './connectionStatus';
   import {
       load_performance, load_performance_graph, load_attributes, manage_engineStats, load_cars, load_custom_engines,
       order_by, load_car_attributes, viewingGraph, load_parts_stats, load_parts_list, update_max_design, teamsEngine, load_one_part,
@@ -48,6 +49,7 @@ import { initSeasonMods, syncAduoTpToggles, syncMods2025Dependencies, updateMod2
 import { inverted_countries_abreviations } from '../backend/scriptUtils/countries.js';
 import { getFlagUrl } from "./flags.js";
 import { isDesktop, deliverExportedSave, markSaveDirty, markSaveClean, openExternal } from "../platform/index.js";
+import { apiFetch, apiOrigin, setAuthToken } from "../platform/api.js";
 
 
 
@@ -276,12 +278,45 @@ async function getPatchNotes() {
 // Patreon OAuth Logic
 function startPatreonLogin() {
     if (isDesktop) {
-        // Patreon login relies on web cookies; it is not available inside the desktop app yet.
-        openExternal("https://www.f1dbeditor.com/");
-        new_update_notifications("Patreon login is only available in the web version for now. It has been opened in your browser.", "success");
+        startDesktopPatreonLogin();
         return;
     }
     window.location.href = '/api/auth/patreon/login';
+}
+
+let desktopLoginPoll = null;
+
+/**
+ * Desktop app: the login happens in the system browser. The app makes up a one-time `state`,
+ * the site stores the session under it once Patreon answers, and the app picks it up here.
+ */
+function startDesktopPatreonLogin() {
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    const state = "desktop_" + Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+    openExternal(`${apiOrigin()}/api/auth/patreon/login?state=${state}`);
+    new_update_notifications("Finish logging in with Patreon in your browser", "success");
+
+    clearInterval(desktopLoginPoll);
+    const startedAt = Date.now();
+    desktopLoginPoll = setInterval(async () => {
+        if (Date.now() - startedAt > 10 * 60 * 1000) {
+            clearInterval(desktopLoginPoll);
+            return;
+        }
+        try {
+            const res = await apiFetch(`/api/auth/desktop/poll?state=${state}`);
+            if (!res.ok) return;
+            const data = await res.json();
+            if (data.pending || !data.token) return;
+            clearInterval(desktopLoginPoll);
+            setAuthToken(data.token);
+            const tier = await getUserTier();
+            updatePatreonUI(tier);
+            new_update_notifications(`Welcome ${tier.user?.fullName || ""}! Tier: ${tier.tier}`, "success");
+        } catch {
+            // offline for a moment: keep trying until the timeout
+        }
+    }, 2000);
 }
 
 if (patreonLoginButton) {
@@ -332,6 +367,12 @@ if (saveFileButton && saveFileInput) {
 
 
 async function handleLogout() {
+    if (isDesktop) {
+        // The desktop session is just the stored token
+        setAuthToken(null);
+        updatePatreonUI({ isLoggedIn: false, tier: 'Free', tierNumber: 0, whitelisted: false, paidMember: false });
+        return;
+    }
     try {
         const response = await fetch('/api/auth/patreon/logout');
 
@@ -351,7 +392,7 @@ async function handleLogout() {
  */
 export async function getUserTier() {
     try {
-        const response = await fetch('/api/me');
+        const response = await apiFetch('/api/me');
         const data = await response.json();
 
         // The structure matches what api/me.js returns
@@ -373,6 +414,8 @@ export async function getUserTier() {
 }
 
 async function validateSession() {
+    // The desktop app has no cookie: /api/me tells whether its token is still valid
+    if (isDesktop) return true;
     try {
         const res = await fetch("/api/check-cookie");
         const data = await res.json();
@@ -395,15 +438,22 @@ async function validateSession() {
 // Check for OAuth code
 const urlParams = new URLSearchParams(window.location.search);
 const code = urlParams.get('code');
+const oauthState = urlParams.get('state');
 
 if (code) {
     // Clear the code from URL to prevent re-submission on refresh
     window.history.replaceState({}, document.title, window.location.pathname);
 
-    fetch(`/api/auth/patreon/verify?code=${code}`)
+    const stateQuery = oauthState ? `&state=${encodeURIComponent(oauthState)}` : "";
+    fetch(`/api/auth/patreon/verify?code=${encodeURIComponent(code)}${stateQuery}`)
         .then(res => res.json())
         .then(data => {
-            if (data.success) {
+            if (data.success && data.desktop) {
+                // Login started from the desktop app: it picks the session up by itself
+                new_update_notifications(`Logged in as ${data.user.fullName} in the desktop app. You can close this tab.`, "success");
+                getUserTier().then(updatePatreonUI);
+            }
+            else if (data.success) {
                 new_update_notifications(`Welcome ${data.user.fullName}! Tier: ${data.tier}`, "success");
 
                 // Update UI
@@ -2944,7 +2994,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 export async function updateRateLimitsDisplay() {
   try {
-    const res = await fetch("/api/usage-today");
+    const res = await apiFetch("/api/usage-today");
     if (!res.ok) return;
 
     const { used, limit, percentage } = await res.json();

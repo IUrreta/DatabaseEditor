@@ -1,6 +1,7 @@
 import { getUserTierServer } from "../lib/getUserTierServer.js";
 import { getDailyLimitForTier } from "../lib/rateLimits.js";
 import { redis } from "../lib/redis.js";
+import { handleCors } from "../lib/cors.js";
 import { requestOpenAI } from "../lib/openai.js";
 import { requestOpenRouter } from "../lib/openrouter.js";
 
@@ -11,6 +12,7 @@ function shouldUseOpenRouter(tier, used, limit) {
 }
 
 export default async function handler(req, res) {
+  if (handleCors(req, res)) return;
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
     const { messages, max_tokens } = body;

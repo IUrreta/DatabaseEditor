@@ -17,6 +17,9 @@ class StripWebAnalyticsPlugin {
   }
 }
 
+// Production site whose api/ functions the installed desktop app uses.
+const DESKTOP_API_BASE = 'https://www.f1dbeditor.com';
+
 module.exports = (env = {}, argv = {}) => {
   const mode = argv.mode || process.env.NODE_ENV || 'development';
   const isDevelopment = mode === 'development';
@@ -71,6 +74,11 @@ module.exports = (env = {}, argv = {}) => {
       new webpack.DefinePlugin({
         APP_VERSION: JSON.stringify(packageJson.version),
         IS_DESKTOP: JSON.stringify(isDesktop),
+        // Where the desktop app finds the api/ functions. Empty = same origin (web build, and
+        // `npm run desktop:dev:api`, which serves the app through `vercel dev`).
+        API_BASE_URL: JSON.stringify(
+          !isDesktop ? '' : (process.env.DBEDITOR_API_BASE ?? (isDevelopment ? '' : DESKTOP_API_BASE))
+        ),
         BUILD_ID: JSON.stringify(
           process.env.BUILD_ID ||
           process.env.VERCEL_DEPLOYMENT_ID ||
