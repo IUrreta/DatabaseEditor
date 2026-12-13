@@ -5,9 +5,23 @@ const CopyWebpackPlugin = require('copy-webpack-plugin');
 const webpack = require('webpack');
 const packageJson = require('./package.json');
 
-module.exports = (env, argv) => {
+// Removes the Google Analytics snippet (between the analytics markers) from the desktop build.
+class StripWebAnalyticsPlugin {
+  apply(compiler) {
+    compiler.hooks.compilation.tap('StripWebAnalyticsPlugin', (compilation) => {
+      HtmlWebpackPlugin.getHooks(compilation).afterTemplateExecution.tap('StripWebAnalyticsPlugin', (data) => {
+        data.html = data.html.replace(/<!-- analytics:start -->[\s\S]*?<!-- analytics:end -->/, '');
+        return data;
+      });
+    });
+  }
+}
+
+module.exports = (env = {}, argv = {}) => {
   const mode = argv.mode || process.env.NODE_ENV || 'development';
   const isDevelopment = mode === 'development';
+  // Desktop (Tauri) build: same app, plus native save-folder access, without web analytics.
+  const isDesktop = Boolean(env.desktop) || process.env.DBEDITOR_TARGET === 'desktop';
 
   return {
     mode,
@@ -29,6 +43,7 @@ module.exports = (env, argv) => {
         template: './src/index.html',
         filename: 'index.html'
       }),
+      isDesktop && new StripWebAnalyticsPlugin(),
       new MiniCssExtractPlugin({
         filename: 'styles.css',
       }),
@@ -41,11 +56,20 @@ module.exports = (env, argv) => {
           {
             from: 'src/data',
             to: 'data'
+          },
+          {
+            from: 'node_modules/sql.js/dist/sql-wasm.wasm',
+            to: 'sql-wasm.wasm'
+          },
+          {
+            from: 'node_modules/flag-icons/flags/4x3',
+            to: 'assets/flags'
           }
         ]
       }),
       new webpack.DefinePlugin({
         APP_VERSION: JSON.stringify(packageJson.version),
+        IS_DESKTOP: JSON.stringify(isDesktop),
         BUILD_ID: JSON.stringify(
           process.env.BUILD_ID ||
           process.env.VERCEL_DEPLOYMENT_ID ||
@@ -55,7 +79,7 @@ module.exports = (env, argv) => {
         'process.env.PATREON_CLIENT_ID': JSON.stringify(process.env.PATREON_CLIENT_ID),
         'process.env.PATREON_REDIRECT_URI': JSON.stringify(process.env.PATREON_REDIRECT_URI),
       })
-    ],
+    ].filter(Boolean),
 
     resolve: {
       extensions: ['.js'],

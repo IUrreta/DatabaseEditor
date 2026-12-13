@@ -6,6 +6,7 @@ import { colors_dict } from "./head2head";
 import { attachHold } from "./renderer";
 import { insert_space, manageColor, format_name } from "./transfers";
 import Chart from 'chart.js/auto';
+import { getFlagUrl } from "./flags.js";
 
 
 let driverStatTitle = document.getElementById("driverStatsTitle")
@@ -69,7 +70,7 @@ function initNationalityDropdown() {
         item.dataset.code = code;
 
         const img = document.createElement("img");
-        img.src = `https://flagsapi.com/${code}/flat/64.png`;
+        img.src = getFlagUrl(code);
         img.alt = code;
 
         const text = document.createElement("span");
@@ -83,7 +84,7 @@ function initNationalityDropdown() {
             if (!profile) return;
 
             profile.dataset.nationality = code;
-            document.querySelector(".driver-info-driver-flag").src = `https://flagsapi.com/${code}/flat/64.png`;
+            document.querySelector(".driver-info-driver-flag").src = getFlagUrl(code);
             document.querySelector(".flag-text").textContent = inverted_countries_abreviations[code] || code;
             requestCountryLocaleUpdate(profile, code, profile.dataset.gender, profile.dataset.type);
         });
@@ -1510,7 +1511,7 @@ function load_stats(div) {
         document.querySelector("#marketability").classList.add("d-none")
     }
     if (div.dataset.nationality) {
-        document.querySelector(".driver-info-driver-flag").src = `https://flagsapi.com/${div.dataset.nationality}/flat/64.png`
+        document.querySelector(".driver-info-driver-flag").src = getFlagUrl(div.dataset.nationality)
         document.querySelector(".flag-text").textContent = inverted_countries_abreviations[div.dataset.nationality] || div.dataset.nationality
     }
     const teamId = Number(div.dataset.teamid);
@@ -2412,7 +2413,7 @@ function updateComparisonUI() {
     //put second driver name
     clonedInfo.querySelector("#driverStatsTitle").innerText = `${driver2.dataset.name}`;
     clonedInfo.querySelector("#driverCode").innerText = `${driver2.dataset.driverCode}`;
-    clonedInfo.querySelector('.driver-info-driver-flag').src = `https://flagsapi.com/${driver2.dataset.nationality}/flat/64.png`;
+    clonedInfo.querySelector('.driver-info-driver-flag').src = getFlagUrl(driver2.dataset.nationality);
     clonedInfo.querySelector('.flag-text').textContent = inverted_countries_abreviations[driver2.dataset.nationality] || driver2.dataset.nationality;
     const driver2TeamId = Number(driver2.dataset.teamid);
     const clonedLogoImg = clonedInfo.querySelector('.driver-info-team-logo-img');

@@ -4,6 +4,7 @@ import { game_version, custom_team, manageSaveButton, new_update_notifications, 
 import { insert_space, manageColor, setCurrentSeason, format_name } from "./transfers";
 import { news_insert_space } from "../backend/scriptUtils/newsUtils.js";
 import { Command } from "../backend/command.js";
+import { getFlagUrl } from "./flags.js";
 
 
 
@@ -3679,7 +3680,7 @@ export function onSessionResultsFetched(data) {
             img.alt = nat;
             img.loading = "lazy";
             img.decoding = "async";
-            img.src = `https://flagsapi.com/${nat}/flat/64.png`;
+            img.src = getFlagUrl(nat);
             driverDiv.appendChild(img);
         }
         const driverName = String(row?.name ?? "");

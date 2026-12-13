@@ -46,6 +46,8 @@ import bootstrap from "bootstrap/dist/js/bootstrap.bundle.min.js";
 import { getRecentHandles, saveHandleToRecents, removeRecentHandle } from './recentsManager.js';
 import { initSeasonMods, syncAduoTpToggles, syncMods2025Dependencies, updateMod2025Blocking } from './seasonMods.js';
 import { inverted_countries_abreviations } from '../backend/scriptUtils/countries.js';
+import { getFlagUrl } from "./flags.js";
+import { isDesktop, deliverExportedSave, markSaveDirty, markSaveClean, openExternal } from "../platform/index.js";
 
 
 
@@ -272,16 +274,22 @@ async function getPatchNotes() {
 }
 
 // Patreon OAuth Logic
+function startPatreonLogin() {
+    if (isDesktop) {
+        // Patreon login relies on web cookies; it is not available inside the desktop app yet.
+        openExternal("https://www.f1dbeditor.com/");
+        new_update_notifications("Patreon login is only available in the web version for now. It has been opened in your browser.", "success");
+        return;
+    }
+    window.location.href = '/api/auth/patreon/login';
+}
+
 if (patreonLoginButton) {
-    patreonLoginButton.addEventListener('click', () => {
-        window.location.href = '/api/auth/patreon/login';
-    });
+    patreonLoginButton.addEventListener('click', startPatreonLogin);
 }
 
 if (patreonToolLoginButton) {
-    patreonToolLoginButton.addEventListener('click', () => {
-        window.location.href = '/api/auth/patreon/login';
-    });
+    patreonToolLoginButton.addEventListener('click', startPatreonLogin);
 }
 
 if (patreonLogoutButton) {
@@ -819,6 +827,7 @@ export async function updateFront(data) {
     }
     if (data.unlocksDownload !== undefined) {
         downloadSaveButton.classList.remove("hidden")
+        markSaveDirty();
     }
 }
 
@@ -1609,7 +1618,7 @@ function populateNationalityMenu(menu, button, flag, onSelect) {
         item.dataset.value = code;
 
         const itemFlag = document.createElement("img");
-        itemFlag.src = `https://flagsapi.com/${code}/flat/64.png`;
+        itemFlag.src = getFlagUrl(code);
         itemFlag.alt = code;
 
         const label = document.createElement("span");
@@ -2301,7 +2310,7 @@ function downloadExportedSave(command) {
 
     startDownloadSaveProgressSimulation();
 
-    downloadSaveWorkerHandler = (msg) => {
+    downloadSaveWorkerHandler = async (msg) => {
         if (!isDownloadingSave) return;
 
         const response = msg?.data;
@@ -2325,7 +2334,18 @@ function downloadExportedSave(command) {
                 throw new Error("Missing exported data");
             }
 
-            saveAs(new Blob([finalData], { type: "application/binary" }), filename);
+            if (command === "panicDownload") {
+                saveAs(new Blob([finalData], { type: "application/binary" }), filename);
+                finishDownloadSaveProgress();
+                return;
+            }
+            // Desktop: written straight into the game folder (with a backup); web: downloaded.
+            const result = await deliverExportedSave(finalData, filename);
+            if (result === "cancelled") {
+                resetDownloadSaveProgress();
+                return;
+            }
+            markSaveClean();
             finishDownloadSaveProgress();
         } catch (e) {
             console.error("Failed to download exported save:", e);
@@ -2824,8 +2844,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         patchModal.show();
     }
 
-    let recents = await getRecentHandles();
-    populateRecentHandles(recents);
+    if (!isDesktop) {
+        // The desktop app lists the saves from the game folder instead (desktopApp.js).
+        let recents = await getRecentHandles();
+        populateRecentHandles(recents);
+    }
 
 
     let phrases = [

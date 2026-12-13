@@ -354,7 +354,8 @@ const createdDraftStaffIds = new Map();
 const workerCommands = {
   loadDB: async (data, postMessage) => {
     const SQL = await initSqlJs({
-      locateFile: file => 'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.wasm',
+      // Bundled next to the worker (copied by webpack) so saves can be opened offline
+      locateFile: file => new URL(file, self.location.href).href,
       wasmMemory: new WebAssembly.Memory({ initial: 1024, maximum: 2048 })
     });
 

@@ -8,7 +8,8 @@ process.env.NODE_ENV = 'development';
 
 const outputDirectory = path.resolve(__dirname, 'dist');
 const port = Number(process.env.PORT) || 3000;
-const config = createConfig({}, { mode: 'development' });
+const isDesktop = process.argv[2] === 'desktop' || process.env.DBEDITOR_TARGET === 'desktop';
+const config = createConfig({ desktop: isDesktop }, { mode: 'development' });
 const compiler = webpack(config);
 
 const mimeTypes = {
