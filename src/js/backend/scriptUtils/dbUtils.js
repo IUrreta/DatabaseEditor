@@ -2202,6 +2202,35 @@ export function upsertDoDRanking(season, raceId, leaderboard, topN = 3) {
   }
 }
 
+// Makes driverId the Driver of the Day of a race. The rest of the stored top 3 keeps its order
+// behind them (the old winner becomes second), so the news and season review stay consistent.
+export function setDriverOfTheDay(raceId, driverId) {
+  const raceIdNum = Number(raceId);
+  const driverIdNum = Number(driverId);
+  const seasonId = queryDB(`SELECT SeasonID FROM Races WHERE RaceID = ?`, [raceIdNum], 'singleValue');
+  if (seasonId == null) return { ok: false, error: "Race not found" };
+  const teamId = queryDB(
+    `SELECT TeamID FROM Races_Results WHERE RaceID = ? AND DriverID = ?`,
+    [raceIdNum, driverIdNum], 'singleValue'
+  );
+  if (teamId == null) return { ok: false, error: "That driver did not take part in this race" };
+
+  createCustomDoDRankingTable();
+  const current = getDoDTopNForRace(seasonId, raceIdNum, 3);
+  const existing = current.find(r => r.driverId === driverIdNum);
+  const topScore = current.length ? Math.max(...current.map(r => r.score)) : 0;
+  const winner = existing
+    ? { ...existing }
+    : { driverId: driverIdNum, name: getNameByIdAndFormat(driverIdNum)[0], teamId: Number(teamId), score: topScore };
+  const ranking = [winner, ...current.filter(r => r.driverId !== driverIdNum)].slice(0, 3);
+
+  queryDB(`DELETE FROM Custom_DriverOfTheDay_Ranking WHERE Season = ? AND RaceID = ?`, [seasonId, raceIdNum], 'run');
+  upsertDoDRanking(seasonId, raceIdNum, ranking.map(r => ({
+    driverId: r.driverId, name: r.name, teamId: r.teamId, scoreRaw: r.score
+  })), 3);
+  return { ok: true };
+}
+
 export function getDoDTopNForRace(season, raceId, topN = 3) {
   const rows = queryDB(`
     SELECT DriverID, Rank, Name, Score, TeamID

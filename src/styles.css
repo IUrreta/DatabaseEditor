@@ -20473,6 +20473,31 @@ p.news-error-api-key {
   flex: 0 0 auto;
 }
 
+.session-results-dotd-choice {
+  cursor: pointer;
+  color: var(--dark-text);
+  opacity: 0;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.session-results-row:hover .session-results-dotd-choice {
+  opacity: 0.7;
+}
+
+.session-results-dotd-choice:hover {
+  opacity: 1 !important;
+  border-color: var(--dark-text);
+}
+
+.session-results-dotd-choice.selected {
+  opacity: 1;
+  color: var(--positive-general);
+  border-color: var(--positive-general);
+}
+
 .session-results-nationality-flag{
   width: 24px;
   height: 16px;

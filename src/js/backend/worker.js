@@ -13,7 +13,8 @@ import {
   fetchCustomSeasonResultsPackage,
   fetchSeasonYearsForRecordsExport,
   exportSeasonsRecordsArchive,
-  importSeasonsRecordsArchive
+  importSeasonsRecordsArchive,
+  setDriverOfTheDay
 } from "./scriptUtils/dbUtils";
 import { getPerformanceAllTeams, getPerformanceAllTeamsSeason, getAttributesAllTeams, getPerformanceAllCars, getAttributesAllCars, getAttributesAllTeamsExpertise, getAttributesAllCarsExpertise, getAttributesAllTeamsNextSeasonCar, getAttributesAllCarsNextSeasonCar, getAduoEngineUpgradeRaceIds, setMinPowerUnitCondition, setAllPowerUnitCondition } from "./scriptUtils/carAnalysisUtils"
 import { setDatabase, getMetadata, getDatabase, queryDB } from "./dbManager";
@@ -1600,6 +1601,13 @@ const workerCommands = {
     const sessionKey = data?.sessionKey;
     const isSprint = data?.isSprint;
     const res = editRaceResults(raceId, edits, { sessionKey, isSprint });
+    if (res.ok && data?.dotdDriverId) {
+      const dotd = setDriverOfTheDay(raceId, data.dotdDriverId);
+      if (!dotd.ok) {
+        res.ok = false;
+        res.error = dotd.error;
+      }
+    }
     postMessage({
       responseMessage: res.ok ? "Race results updated" : "Error",
       noti_msg: res.ok ? "Race results updated" : (res.error || "Failed to update race results"),
