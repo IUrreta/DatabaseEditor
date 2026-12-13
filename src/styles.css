@@ -18935,6 +18935,23 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   pointer-events: auto;
 }
 
+/* In the settings modal a closed menu is taken out of the layout: invisible but still there,
+   it reached past the bottom of the modal and gave the whole window a scrollbar. */
+#configDetailModal .dropdown-global:has(.redesigned-dropdown:not(.open)) .redesigned-dropdown-menu {
+  display: none;
+}
+
+#configDetailModal .redesigned-dropdown-menu {
+  transition: opacity 0.15s, transform 0.15s, display 0.15s allow-discrete;
+}
+
+@starting-style {
+  #configDetailModal .dropdown-global:has(.redesigned-dropdown.open) .redesigned-dropdown-menu {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+
 .performance-more-options > .redesigned-dropdown.open i {
   transform: none;
 }
