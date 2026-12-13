@@ -19,8 +19,7 @@
 <!-- analytics:end -->
 
 <body class="font">
-  <div class="tech-grid"></div>
-  <div class="glow-spot"></div>
+  <div class="editor-texture" aria-hidden="true"><div class="texture-lines"></div></div>
   <div class="modal custom-modal fade" id="moddedTrackWarningModal" data-bs-backdrop="static" data-bs-keyboard="false">
     <div class="modal-dialog modal-dialog-centered" role="document">
       <div class="modal-content custom-modal">
@@ -1896,18 +1895,20 @@
       <div class="blocking-div drop-div" id="blockDiv">
         <div class="hero-section">
           <h1 class="hero-title">
-            DB Editor Online<br>
-            <span class="gradient-text">F1 Manager</span>
+            DB Editor<span class="hero-platform">Online</span>
+            <span class="hero-game">F1 Manager</span>
           </h1>
+          <button type="button" class="hero-version" data-bs-toggle="modal" data-bs-target="#patchModal">
+            <span id="heroVersionText"></span>
+            <i class="bi bi-arrow-up-right" aria-hidden="true"></i>
+            <span class="visually-hidden">View patch notes</span>
+          </button>
           <div class="hero-desc">
             <div class="fake-text-and-animated-container">
               <span id="animatedText">Edit your F1 Manager save files directly in your browser.</span>
               <span class="fake-text">Edit your F1 Manager save files directly in your browser.</span>
             </div>
           </div>
-          <span class="hero-version" data-bs-toggle="modal" data-bs-target="#patchModal">
-            <span id="heroVersionText"></span> | patch notes
-          </span>
         </div>
         <div id="dropDiv" class="drop-zone">
           <div id="idle-state" class="idle-content">
@@ -1947,26 +1948,42 @@
             </div>
           </div>
         </div>
-        <aside class="gcr-promo" aria-label="Grand Chelem Racing mobile game">
-          <div class="gcr-promo-head">
-            <img src="../assets/images/gcr-icon.webp" class="gcr-promo-icon" alt="">
-            <div class="gcr-promo-text">
-              <span class="gcr-promo-title">Grand Chelem Racing</span>
-              <span class="gcr-promo-desc">F1 career management on your phone</span>
+        <div class="landing-promos">
+          <aside class="gcr-promo" aria-label="Grand Chelem Racing mobile game">
+            <div class="gcr-promo-head">
+              <img src="../assets/images/gcr-icon.webp" class="gcr-promo-icon" alt="">
+              <div class="gcr-promo-text">
+                <span class="gcr-promo-title">Grand Chelem Racing</span>
+                <span class="gcr-promo-desc">F1 career management on your phone</span>
+              </div>
             </div>
-          </div>
-          <div class="gcr-promo-stores">
-            <a class="gcr-store-button" href="https://apps.apple.com/us/app/grand-chelem-racing/id6778924618" target="_blank" rel="noopener">
-              <i class="bi bi-apple"></i>
-              <span><small>Download on the</small>App Store</span>
+            <div class="gcr-promo-stores">
+              <a class="gcr-store-button" href="https://apps.apple.com/us/app/grand-chelem-racing/id6778924618" target="_blank" rel="noopener">
+                <i class="bi bi-apple"></i>
+                <span><small>Download on the</small>App Store</span>
+              </a>
+              <a class="gcr-store-button" href="https://play.google.com/store/apps/details?id=com.grandchelem.racing"
+                target="_blank" rel="noopener">
+                <i class="bi bi-google-play"></i>
+                <span><small>Get it on</small>Google Play</span>
+              </a>
+            </div>
+          </aside>
+          <aside class="gcr-promo desktop-promo d-none" aria-label="DB Editor for Windows">
+            <div class="gcr-promo-head">
+              <i class="bi bi-pc-display-horizontal gcr-promo-icon" aria-hidden="true"></i>
+              <div class="gcr-promo-text">
+                <span class="gcr-promo-title">DB Editor Desktop</span>
+                <span class="gcr-promo-desc">Edit saves offline, directly from your F1 Manager folder.</span>
+              </div>
+            </div>
+            <a class="gcr-store-button" href="https://github.com/IUrreta/DatabaseEditor/releases/latest/download/DB-Editor-windows-x64-setup.exe">
+              <i class="bi bi-windows" aria-hidden="true"></i>
+              <span>Download for Windows (x64)</span>
+              <i class="bi bi-download" aria-hidden="true"></i>
             </a>
-            <a class="gcr-store-button" href="https://play.google.com/store/apps/details?id=com.grandchelem.racing"
-              target="_blank" rel="noopener">
-              <i class="bi bi-google-play"></i>
-              <span><small>Get it on</small>Google Play</span>
-            </a>
-          </div>
-        </aside>
+          </aside>
+        </div>
       </div>
       <div class="script-view hide unloaded" id="news">
         <div class="general-top-panel">
@@ -6479,7 +6496,7 @@
         <i class="bi bi-exclamation-triangle-fill error d-none" id="logButton"></i>
       </div>
       <div class="version-panel" data-bs-toggle="modal" data-bs-target="#patchModal"></div>
-      <div class="connection-status checking d-none" id="connectionStatus">
+      <div class="connection-status checking d-none" id="connectionStatus" role="status">
         <span class="connection-dot"></span>
         <span class="connection-label">Connecting</span>
       </div>

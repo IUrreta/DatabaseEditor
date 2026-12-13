@@ -140,8 +140,6 @@ function updateTurningPointsFrequencyUI() {
 const fileInput = document.getElementById('fileInput');
 const saveFileInput = document.getElementById('saveFileInput');
 const noNotifications = ["Custom Engines fetched", "Cars fetched", "Part values fetched", "Parts stats fetched", "Team expertise fetched", "Team next season expertise fetched", "Expertise updated", "Next season expertise updated", "24 Year", "Game Year", "Performance fetched", "Season performance fetched", "Config", "ERROR", "Montecarlo fetched", "TeamData Fetched", "Progress", "JIC", "Calendar fetched", "Contract fetched", "Staff Fetched", "Engines fetched", "Results fetched", "Year fetched", "Numbers fetched", "H2H fetched", "DriversH2H fetched", "H2HDriver fetched", "Retirement fetched", "Prediction Fetched", "Events to Predict Fetched", "Events to Predict Modal Fetched", "Junior grid fetched"]
-const glowSpot = document.querySelector('.glow-spot');
-const blockDiv = document.getElementById('blockDiv');
 
 let difficulty_dict = {
     "-2": "Custom",
@@ -1302,73 +1300,6 @@ async function migrateLegacyNewsOnce() {
     }
 }
 
-
-if (glowSpot && blockDiv) {
-    const defaultPosition = {
-        left: '50%',
-        top: '0',
-        transform: 'translateX(-50%)',
-    };
-
-    let restoreTimeout;
-
-    const isLandingVisible = () => !blockDiv.classList.contains('disappear');
-
-    const rootStyle = document.documentElement.style;
-    const setGlowVars = (x, y) => {
-        rootStyle.setProperty('--glow-x', x);
-        rootStyle.setProperty('--glow-y', y);
-    };
-
-    const syncGlowVarsToGlowSpotCenter = () => {
-        const rect = glowSpot.getBoundingClientRect();
-        setGlowVars(`${rect.left + rect.width / 2}px`, `${rect.top + rect.height / 2}px`);
-    };
-
-    const resetGlowSpotPosition = () => {
-        glowSpot.style.left = defaultPosition.left;
-        glowSpot.style.top = defaultPosition.top;
-        glowSpot.style.transform = defaultPosition.transform;
-        syncGlowVarsToGlowSpotCenter();
-    };
-
-    const updateGlowSpotPosition = (event) => {
-        if (!isLandingVisible()) {
-            return;
-        }
-
-        glowSpot.classList.remove('glow-spot--off');
-        const x = `${event.clientX}px`;
-        const y = `${event.clientY}px`;
-        glowSpot.style.left = x;
-        glowSpot.style.top = y;
-        glowSpot.style.transform = 'translate(-50%, -50%)';
-        setGlowVars(x, y);
-    };
-
-    const fadeToDefaultPosition = () => {
-        glowSpot.classList.add('glow-spot--off');
-
-        clearTimeout(restoreTimeout);
-        restoreTimeout = setTimeout(() => {
-            resetGlowSpotPosition();
-            glowSpot.classList.remove('glow-spot--off');
-        }, 200);
-    };
-
-    const observer = new MutationObserver(() => {
-        if (isLandingVisible()) {
-            glowSpot.classList.remove('glow-spot--off');
-        } else {
-            fadeToDefaultPosition();
-        }
-    });
-
-    observer.observe(blockDiv, { attributes: true, attributeFilter: ['class'] });
-
-    resetGlowSpotPosition();
-    window.addEventListener('mousemove', updateGlowSpotPosition);
-}
 
 export async function generateNews() {
     const patreonTier = await getUserTier();
@@ -2915,6 +2846,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     if (!isDesktop) {
+        document.querySelector(".desktop-promo").classList.remove("d-none");
         // The desktop app lists the saves from the game folder instead (desktopApp.js).
         let recents = await getRecentHandles();
         populateRecentHandles(recents);
@@ -2930,7 +2862,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         "Compare drivers and teams with detailed graphs",
         "Modify car performance to your liking",
         "Fix game-breaking issues with ease",
-        "No installation required, works in your browser",
+        isDesktop ? "Edit your saves offline, directly from your game folder" : "No installation required, works in your browser",
         "Honda, for the love of god, give Alonso a good engine for once",
         "Discover hidden stats and secrets in your save files",
         "Create your own custom characters",

@@ -37,7 +37,7 @@ async function check() {
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
         const res = await apiFetch("/api/ping", { cache: "no-store", signal: controller.signal });
-        show(res.ok ? "online" : "offline");
+        show(navigator.onLine && res.ok ? "online" : "offline");
     } catch {
         show("offline");
     } finally {

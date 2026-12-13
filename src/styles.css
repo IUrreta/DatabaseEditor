@@ -726,8 +726,8 @@ body.game-22 .lower-race .form-check {
 }
 
 .connection-dot {
-  width: 8px;
-  height: 8px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   border: 1.5px solid currentColor;
   background-color: color-mix(in srgb, currentColor 35%, transparent);
@@ -3428,8 +3428,13 @@ body.mclaren-theme .background {
   pointer-events: none;
 }
 
-.footer.hidden:has(.footer-notification.show) {
+.footer.hidden:has(.footer-notification.show),
+.footer.hidden:has(.connection-status:not(.d-none)) {
   opacity: 1;
+}
+
+.footer.hidden:has(.connection-status:not(.d-none)) :is(.save-info, .version-panel, .status-info) {
+  visibility: hidden;
 }
 
 .general-config {
@@ -14282,8 +14287,7 @@ body:has(#modpill.active):has(#mods2025View:not(.d-none)) .version-panel{
   background-color: #0F1D1D;
 }
 
-body:has(#modpill.active) .tech-grid,
-body:has(#modpill.active) .glow-spot {
+body:has(#modpill.active) .editor-texture {
   display: none;
 }
 
@@ -18080,52 +18084,57 @@ p.news-error-api-key {
   border: 1px solid var(--random-general);
 }
 
-.tech-grid {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  z-index: 0;
+.editor-texture {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
   pointer-events: none;
-  background-size: 40px 40px;
-  background-image: linear-gradient(to right, var(--tech-grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--tech-grid-line) 1px, transparent 1px);
-  mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
-  -webkit-mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
+  opacity: .4;
 }
 
-.tech-grid::after {
+/* Rotate the lines and their highlights together so they stay aligned at every size. */
+.texture-lines {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(86.61vw + 50vh);
+  height: calc(50vw + 86.61vh);
+  transform: translate(-50%, -50%) rotate(30deg);
+  background: repeating-linear-gradient(to right,
+    transparent 0 11px, color-mix(in srgb, var(--new-primary) 3%, transparent) 11px 12px);
+}
+
+.texture-lines::before,
+.texture-lines::after {
   content: "";
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-size: inherit;
-  background-image: linear-gradient(to right, var(--tech-grid-highlight-color) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--tech-grid-highlight-color) 1px, transparent 1px);
-  opacity: var(--tech-grid-highlight-opacity);
-  mask-image: radial-gradient(circle var(--tech-grid-highlight-radius) at var(--glow-x) var(--glow-y), rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0) 70%);
-  -webkit-mask-image: radial-gradient(circle var(--tech-grid-highlight-radius) at var(--glow-x) var(--glow-y), rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 1) 20%, rgba(0, 0, 0, 0) 70%);
-}
-
-.glow-spot {
-  position: absolute;
-  top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 600px;
-  height: 600px;
+  inset: -312px 0 0;
   background-color: var(--new-primary);
-  border-radius: 50%;
-  filter: blur(120px);
-  opacity: 0.1;
-  z-index: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='312'%3E%3Cpath stroke='black' stroke-width='2' d='M71.5 32v14M299.5 75v36M311.5 78v16M155.5 175v24'/%3E%3C/svg%3E");
+  opacity: .1;
 }
 
-.glow-spot--off {
-  opacity: 0;
+.texture-lines::after {
+  mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='312'%3E%3Cpath stroke='black' stroke-width='2' d='M419.5 215v12M47.5 274v8M335.5 256v20'/%3E%3C/svg%3E");
+  opacity: .13;
+}
+
+body:has(#blockDiv:not(.disappear)) .editor-texture {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  body:has(#blockDiv:not(.disappear)) .texture-lines::before {
+    animation: texture-slide 24s linear infinite;
+  }
+
+  body:has(#blockDiv:not(.disappear)) .texture-lines::after {
+    animation: texture-slide 11s linear infinite;
+  }
+}
+
+@keyframes texture-slide {
+  to { transform: translateY(312px); }
 }
 
 /* --- UTILIDADES TEXTO --- */
@@ -18215,63 +18224,67 @@ p.news-error-api-key {
 }
 
 .hero-version {
-  position: relative;
-  margin-top: 0.75rem;
-  padding-bottom: 2px;
-  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+  margin: 1rem 0 .65rem;
+  padding: .25rem .65rem;
+  border: 0;
+  border-radius: .5rem;
+  background: transparent;
   color: var(--text-secondary);
-  cursor: pointer;
-  transition: color 0.15s;
+  font-size: 1.05rem;
+  transition: background-color .18s, color .18s;
 }
 
-.hero-version::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background-color: currentColor;
-  transition: width 0.35s ease-out;
-  pointer-events: none;
+.hero-version i {
+  font-size: .75rem;
+  transition: transform .18s;
 }
 
-.hero-version:hover {
-  color: var(--text-general);
+.hero-version:is(:hover, :focus-visible) {
+  color: var(--new-primary);
+  background-color: color-mix(in srgb, var(--new-primary) 10%, transparent);
 }
 
-.hero-version:hover::after {
-  width: 100%;
+.hero-version:is(:hover, :focus-visible) i {
+  transform: translate(2px, -2px);
 }
 
 .hero-title {
-  font-size: 3rem;
-  /* fallback mobile */
+  position: relative;
+  font-size: min(5.5rem, 9.5vw);
   font-weight: 900;
   white-space: nowrap;
   text-transform: uppercase;
-  line-height: 0.9;
-  text-shadow: 0 0 40px rgba(200, 158, 252, 0.2);
+  line-height: .9;
   color: var(--hero-title);
-  margin-bottom: 1.5rem;
+  margin: 0;
   text-align: center;
   font-family: 'Formula1Dark';
 }
 
-@media (min-width: 768px) {
-  .hero-title {
-    font-size: 5.5rem;
-  }
+.hero-platform {
+  display: inline-block;
+  width: 0;
+  text-align: left;
+  text-indent: .55em;
+  vertical-align: baseline;
+  font: 700 .21em/1 'Formula1Bold';
+  color: var(--text-secondary);
+  letter-spacing: .04em;
 }
 
 #statusTitle {
   color: var(--text-general) !important;
 }
 
-.gradient-text {
-  background: linear-gradient(135deg, var(--hero-title) 30%, var(--new-primary) 100%);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
+.hero-game {
+  display: block;
+  margin-top: .24em;
+  color: var(--new-primary);
+  font-size: .72em;
+  letter-spacing: .035em;
 }
 
 .hero-desc {
@@ -18386,7 +18399,7 @@ p.news-error-api-key {
 }
 
 /* --- GRAND CHELEM RACING PROMO --- */
-.gcr-promo {
+.landing-promos {
   position: absolute;
   top: 0;
   bottom: 0;
@@ -18395,6 +18408,23 @@ p.news-error-api-key {
   width: 330px;
   height: fit-content;
   margin: auto 0;
+  display: grid;
+  gap: 16px;
+}
+
+.desktop-promo .gcr-promo-icon {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--new-primary) 14%, var(--elements));
+  color: var(--new-primary);
+  font-size: 28px;
+}
+
+.desktop-promo .bi-download {
+  margin-left: auto;
+}
+
+.gcr-promo {
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -18497,8 +18527,19 @@ p.news-error-api-key {
 }
 
 @media (max-width: 1200px) {
-  .gcr-promo {
+  #blockDiv {
+    overflow-y: auto;
+    justify-content: safe center;
+    padding-block: 36px;
+  }
+
+  #blockDiv > * {
+    flex-shrink: 0;
+  }
+
+  .landing-promos {
     position: static;
+    max-width: 95%;
     margin-top: 1.5rem;
   }
 }
