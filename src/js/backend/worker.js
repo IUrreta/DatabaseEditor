@@ -491,7 +491,7 @@ const workerCommands = {
 
     const wasError2025 = fixes_mod();
     if (wasError2025) {
-      postMessage({ responseMessage: "Mod fixes", content: "", noti_msg: "An error in the 2025 DLC has been automatically fixed", unlocksDownload: true });
+      postMessage({ responseMessage: "Mod fixes", content: "", noti_msg: "An error in the 2025 DLC has been automatically fixed", unlocksDownload: true, autoChange: true });
     }
 
     fetchSeasonResults(year, true, true, 1);
@@ -1326,7 +1326,8 @@ const workerCommands = {
         responseMessage: "News fetched",
         noti_msg: "News generated successfully",
         content: { newsList, turningPointState, yearsAvailable, doublePointsBug },
-        unlocksDownload: true
+        unlocksDownload: true,
+        autoChange: true
       });
     } catch (e) {
       console.error("ERROR COMPLETO:", e);
@@ -1558,7 +1559,7 @@ const workerCommands = {
     try {
       const { lsNewsTxt, lsTPTxt } = data || {};
       const res = migrateLegacyData(lsNewsTxt, lsTPTxt);
-      postMessage({ responseMessage: "Migration done", status: res, noti_msg: "Migration completed successfully", isEditCommand: true, unlocksDownload: true });
+      postMessage({ responseMessage: "Migration done", status: res, noti_msg: "Migration completed successfully", isEditCommand: true, unlocksDownload: true, autoChange: true });
     } catch (e) {
       console.error("Migration error (worker):", e);
       postMessage({ responseMessage: "Error", error: e.message });
