@@ -2526,7 +2526,20 @@
       <div class="script-view hide unloaded" id="driver_transfers">
         <div class="transfer-top-panel">
           <div class="title-buttons-left">
-            <div class="dropdown-global">
+            <div class="dropdown-global game22-hidden" id="transfersSeriesContainer">
+              <button class="redesigned-dropdown bold-font" id="transfersSeriesDropdown" aria-haspopup="true"
+                aria-expanded="false" data-value="1">
+                <span class="dropdown-label">F1</span>
+                <i class="redesigned-chevron"></i>
+              </button>
+              <ul class="redesigned-dropdown-menu" id="transfersSeriesMenu" style="font-family: Formula1;"
+                data-bs-display="static">
+                <a class="redesigned-dropdown-item" data-value="1">F1</a>
+                <a class="redesigned-dropdown-item" data-value="2">F2</a>
+                <a class="redesigned-dropdown-item" data-value="3">F3</a>
+              </ul>
+            </div>
+            <div class="dropdown-global f1-transfers-only">
               <button class="redesigned-dropdown bold-font" id="staffTransfersDropdown" aria-haspopup="true"
                 aria-expanded="false" data-value="drivers">
                 <span class="dropdown-label">Drivers</span>
@@ -2538,7 +2551,7 @@
                 <a class="redesigned-dropdown-item" data-value="staff">Staff</a>
               </ul>
             </div>
-            <div class="filter-container">
+            <div class="filter-container f1-transfers-only">
               <i class="bi bi-filter-circle filter-icon" id="filterIconTransfers"></i>
               <div class="category-filters">
                 <ul class="nav nav-pills">
@@ -2566,7 +2579,7 @@
             <i class="info-titles bold-font" id="contractsinfo" data-bs-toggle="modal"
               data-bs-target="#contractsModal">?</i>
           </div>
-          <div class="title-buttons-right transfer-right-actions">
+          <div class="title-buttons-right transfer-right-actions f1-transfers-only">
             <div class="lineups-season-pills-top d-none" id="lineupsSeasonPillsTop">
               <ul class="nav nav-pills">
                 <li class="nav-item">
@@ -2879,6 +2892,22 @@
                 </div>
               </div>
             </div>
+          </div>
+        </div>
+        <div class="d-flex d-none" id="juniorTransfersLayout">
+          <div class="col-2">
+            <div class="main-columns-drag-section main-resizable junior-resizable" id="juniorPoolSection">
+              <div class="search-and-order">
+                <div class="text-filter-container" id="juniorFilterContainer">
+                  <input class="text-filter" type="text" id="juniorNameFilter" placeholder="Search...">
+                  <i class="bi bi-x d-none"></i>
+                </div>
+              </div>
+              <div id="juniorPool"></div>
+            </div>
+          </div>
+          <div class="col-10">
+            <div class="main-columns-drag-section teams-columns main-resizable junior-resizable" id="juniorGrid"></div>
           </div>
         </div>
         <div class="lineups-view d-none" id="lineupsView">

@@ -47,7 +47,7 @@ los elementos marcados con `game22-hidden`:
 - Dificultad (peso, mejora de diseño e investigación: dependen de triggers no compatibles).
 - Congelar desarrollo (Performance › More options).
 - Sprint/ATA y carreras de F2/F3 en el calendario, y "Remove sprints".
-- Selector F1/F2/F3 del Records Hub.
+- Selector F1/F2/F3 del Records Hub y de Transfers.
 - Superlicencia y Marketability del piloto.
 
 La mentalidad ya estaba oculta para el 23.

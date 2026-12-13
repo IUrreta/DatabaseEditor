@@ -808,6 +808,17 @@ export function manage_modal(info) {
         juniorPill?.classList.remove("d-none");
     }
 
+    if (openOnJuniorTab) {
+        openOnJuniorTab = false;
+        if (juniorPill && !juniorPill.classList.contains("d-none")) juniorPill.click();
+    }
+}
+
+let openOnJuniorTab = false;
+
+/** The next contract modal opens on its F2/F3 tab (used by the F2/F3 grid). */
+export function requestJuniorContractTab() {
+    openOnJuniorTab = true;
 }
 
 function getJuniorMaxCars(teamId) {

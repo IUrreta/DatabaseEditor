@@ -24,7 +24,7 @@ import { overwritePerformanceTeam, updateItemsForDesignDict, fitLoadoutsDict, ge
 import { setGlobals, getGlobals } from "./commandGlobals";
 import { editAge, editGeneratedStaffBasicData, editMarketability, editName, editRetirement, editSuperlicense, editCode, editMentality, editStats, setAllDriversStatsTo85 } from "./scriptUtils/eidtStatsUtils";
 import { editCalendar, fetchCalendar, fetchPreviousSeasonCalendar, fetchTrackMetadata } from "./scriptUtils/calendarUtils";
-import { fireDriver, hireDriver, swapDrivers, editContract, futureContract, transferJuniorDriver, CONTRACT_PLACEHOLDERS_24 } from "./scriptUtils/transferUtils";
+import { fireDriver, hireDriver, swapDrivers, editContract, futureContract, transferJuniorDriver, CONTRACT_PLACEHOLDERS_24, fetchJuniorGrid, assignJuniorSeat, releaseJuniorDriver } from "./scriptUtils/transferUtils";
 import {
   change2024Standings, changeDriverLineUps, changeStats, removeFastestLap, timeTravelWithData, manageAffiliates, changeRaces, manageStandings,
   insertStaff2025, manageFeederSeries, changeDriverEngineerPairs, updatePerofmrnace2025, fixes_mod
@@ -351,6 +351,12 @@ function buildCustomRaceSessionPayload(year, raceId, sessionKey) {
 const createdDraftStaffIds = new Map();
 
 // Diccionario de comandos
+function postJuniorGridAndDrivers(formula, postMessage) {
+  postMessage({ responseMessage: "Junior grid fetched", content: fetchJuniorGrid(formula) });
+  const yearData = checkYearSave();
+  postMessage({ responseMessage: "Drivers fetched", content: fetchDrivers(yearData[0]) });
+}
+
 const workerCommands = {
   loadDB: async (data, postMessage) => {
     const SQL = await initSqlJs({
@@ -1111,6 +1117,36 @@ const workerCommands = {
 
     const drivers = fetchDrivers(yearData[0]);
     postMessage({ responseMessage: "Drivers fetched", content: drivers });
+  },
+  juniorGridRequest(data, postMessage) {
+    postMessage({ responseMessage: "Junior grid fetched", content: fetchJuniorGrid(data.formula) });
+  },
+  juniorSeatAssign(data, postMessage) {
+    const result = assignJuniorSeat(data.driverID, data.teamID, data.posInTeam, getGlobals().yearIteration);
+    if (!result.ok) {
+      postMessage({ responseMessage: "ERROR", content: ["ERROR", result.error] });
+      postMessage({ responseMessage: "Junior grid fetched", content: fetchJuniorGrid(data.formula) });
+      return;
+    }
+    postMessage({
+      responseMessage: "Junior driver transferred",
+      noti_msg: result.swappedWith
+        ? `Succesfully swapped ${data.driver} and ${data.otherDriver || "the other driver"}`
+        : `Succesfully transferred ${data.driver} to ${data.team}`,
+      isEditCommand: true,
+      unlocksDownload: true
+    });
+    postJuniorGridAndDrivers(data.formula, postMessage);
+  },
+  juniorSeatRelease(data, postMessage) {
+    releaseJuniorDriver(data.driverID);
+    postMessage({
+      responseMessage: "Junior driver released",
+      noti_msg: `${data.driver} no longer has a seat in F${data.formula}`,
+      isEditCommand: true,
+      unlocksDownload: true
+    });
+    postJuniorGridAndDrivers(data.formula, postMessage);
   },
   autoContract: (data, postMessage) => {
     hireDriver("auto", data.driverID, data.teamID, data.position, getGlobals().yearIteration);
