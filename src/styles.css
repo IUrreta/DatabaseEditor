@@ -18935,18 +18935,18 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   pointer-events: auto;
 }
 
-/* In the settings modal a closed menu is taken out of the layout: invisible but still there,
-   it reached past the bottom of the modal and gave the whole window a scrollbar. */
-#configDetailModal .dropdown-global:has(.redesigned-dropdown:not(.open)) .redesigned-dropdown-menu {
+/* Inside modals a closed menu is taken out of the layout: invisible but still there, it could
+   reach past the bottom of the modal and give the whole window a scrollbar. */
+.modal .dropdown-global:has(> .redesigned-dropdown:not(.open)) > .redesigned-dropdown-menu {
   display: none;
 }
 
-#configDetailModal .redesigned-dropdown-menu {
+.modal .dropdown-global > .redesigned-dropdown-menu {
   transition: opacity 0.15s, transform 0.15s, display 0.15s allow-discrete;
 }
 
 @starting-style {
-  #configDetailModal .dropdown-global:has(.redesigned-dropdown.open) .redesigned-dropdown-menu {
+  .modal .dropdown-global:has(> .redesigned-dropdown.open) > .redesigned-dropdown-menu {
     opacity: 0;
     transform: translateY(-10px);
   }
@@ -20534,26 +20534,27 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
 .session-results-dotd-choice {
   cursor: pointer;
   color: var(--dark-text);
+  background-color: var(--elements);
   opacity: 0;
-  padding: 0 6px;
-  border-radius: 999px;
-  border: 1px solid transparent;
-  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  padding: 1px 8px;
+  border-radius: 5px;
+  transition: opacity 0.15s ease, color 0.15s ease, background-color 0.15s ease;
 }
 
 .session-results-row:hover .session-results-dotd-choice {
-  opacity: 0.7;
+  opacity: 1;
 }
 
 .session-results-dotd-choice:hover {
   opacity: 1 !important;
-  border-color: var(--dark-text);
+  background-color: var(--elements-hover);
+  color: var(--text-general);
 }
 
 .session-results-dotd-choice.selected {
   opacity: 1;
   color: var(--positive-general);
-  border-color: var(--positive-general);
+  background-color: color-mix(in srgb, var(--positive-general) 18%, var(--elements));
 }
 
 .session-results-nationality-flag{
