@@ -18475,6 +18475,19 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   min-width: 0;
 }
 
+.gcr-promo-badge {
+  align-self: flex-start;
+  margin-bottom: 3px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: var(--positive-general);
+  background-color: color-mix(in srgb, var(--positive-general) 16%, transparent);
+}
+
 .gcr-promo-title {
   font-family: 'Figtree', system-ui, sans-serif;
   font-size: 18px;
