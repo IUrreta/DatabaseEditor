@@ -27,10 +27,16 @@ congelar mentalidad y la sincronización automática de motores personalizados.
 
 | | F1M22 | F1M23 |
 |---|---|---|
-| Probado con partidas reales | Sí (10 partidas, de Jordan-Soria/F1Manager2023Mod) | No: no se han encontrado partidas públicas |
-| Cargar, ver y editar | Sí, todas las pestañas sin errores | Debería (mismo mecanismo; `Countries.CountryID` emulado) |
-| Crear pilotos/staff | No (bloqueado con aviso) | Como antes |
+| Probado con partidas reales | Sí (10 partidas, de Jordan-Soria/F1Manager2023Mod) | Sí (una partida en la temporada 2027) |
+| Cargar, ver y editar | Sí, todas las pestañas sin errores | Sí, todas las pestañas sin errores |
+| Crear pilotos/staff | No (bloqueado con aviso) | Sí (se omiten las columnas que solo existen en 2024) |
+| Parrilla F2/F3 en Transfers | No (oculta: el 22 no guarda clasificaciones de F2/F3) | Sí, sin reservas de F1 (ver abajo) |
 | Mod temporada 2025 | No (solo 2024) | No (solo 2024) |
+
+Antes de 2024, `Staff_Contracts` admite un solo contrato vigente por persona
+(`UNIQUE(StaffID, ContractType)`), así que un reserva de F1 no puede correr a la vez en F2/F3.
+En el 23 la lista de la parrilla F2/F3 no ofrece pilotos con contrato de F1, y el backend
+rechaza el cambio si se pide.
 
 Además: en 2022 las piezas no tienen peso (stat 15), así que el rendimiento usa el peso
 estándar.

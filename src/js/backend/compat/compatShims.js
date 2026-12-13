@@ -152,7 +152,26 @@ export const COMPAT_SHIMS = [
     },
     // Driver records: per-formula since 2023, sprint wins since 2023.
     { table: "Staff_Driver_RaceRecordPerSeason", addColumns: { TotalSprintWins: "0" }, keys: ["StaffID", "SeasonID", "TeamID"] },
-    { table: "Staff_Driver_RaceRecordSinceGameStart", addColumns: { Formula: "1" }, keys: ["StaffID"], insertWhen: "NEW.Formula IS NULL OR NEW.Formula = 1" },
+    { table: "Staff_Driver_RaceRecordSinceGameStart", addColumns: { Formula: "1", TotalSprintWins: "0" }, keys: ["StaffID"], insertWhen: "NEW.Formula IS NULL OR NEW.Formula = 1" },
+    // Career before the save started: 2022 calls it Staff_Driver_RaceRecord (F1 only, read-only here).
+    {
+        table: "Staff_Driver_RaceRecordBeforeGameStart",
+        from: "Staff_Driver_RaceRecord",
+        keys: { StaffID: "StaffID" },
+        columns: {
+            StaffID: "s.StaffID", FirstRace: "s.FirstRace", FirstRaceTrackID: "s.FirstRaceTrackID", LastRace: "s.LastRace",
+            LastRaceTrackID: "s.LastRaceTrackID", FirstWin: "s.FirstWin", FirstWinTrackID: "s.FirstWinTrackID", LastWin: "s.LastWin",
+            LastWinTrackID: "s.LastWinTrackID", FirstPodium: "s.FirstPodium", FirstPodiumTrackID: "s.FirstPodiumTrackID", FirstPoints: "s.FirstPoints",
+            FirstPointsTrackID: "s.FirstPointsTrackID", TotalStarts: "s.TotalStarts", TotalFinishes: "s.TotalFinishes", BestQualifying: "s.BestQualifying",
+            BestQualifyingYear: "s.BestQualifyingYear", BestQualifyingTrackID: "s.BestQualifyingTrackID", BestFinish: "s.BestFinish", BestFinishYear: "s.BestFinishYear",
+            BestFinishTrackID: "s.BestFinishTrackID", TotalPoles: "s.TotalPoles", TotalWins: "s.TotalWins", TotalPodiums: "s.TotalPodiums",
+            TotalPointsScoringFinishes: "s.TotalPointsScoringFinishes", TotalPointsScored: "s.TotalPointsScored", TotalFastestLaps: "s.TotalFastestLaps", BestChampionPlace: "s.BestChampionPlace",
+            BestChampionshipYear: "s.BestChampionshipYear", TotalChampionshipWins: "s.TotalChampionshipWins", TotalChampionshipPodiums: "s.TotalChampionshipPodiums",
+            TotalSprintWins: "0", Formula: "1",
+        },
+    },
+    // 2023 has the table, without the per-formula split.
+    { table: "Staff_Driver_RaceRecordBeforeGameStart", addColumns: { Formula: "1" }, keys: ["StaffID"], insertWhen: "NEW.Formula IS NULL OR NEW.Formula = 1" },
     // Mentality arrived in 2024: no data, the editor shows defaults.
     { table: "Staff_State", empty: true, columns: "StaffID INTEGER PRIMARY KEY, Mentality INTEGER, MentalityOpinion INTEGER" },
     { table: "Staff_NarrativeData", empty: true, columns: "StaffID INTEGER, TeamID INTEGER, GenSource INTEGER" },

@@ -290,11 +290,23 @@ export function fetchJuniorSeat(driverID) {
   return row ? { teamID: Number(row[0]), posInTeam: Number(row[1]) } : null;
 }
 
-/** Whether the driver races in F1 (seat 1 or 2 of an F1 team). Reserves and affiliates don't count. */
+/**
+ * F1 Manager 24 lets a driver be an F1 reserve/affiliate and race in F2/F3 at the same time.
+ * Earlier games allow a single current contract per person (UNIQUE StaffID, ContractType).
+ */
+function juniorAllowsF1Reserves() {
+  return String(getGlobals().yearIteration) === "24";
+}
+
+/**
+ * Whether the driver's F1 contract keeps them out of F2/F3: a race seat (1 or 2) always does;
+ * a reserve/affiliate contract only before F1 Manager 24.
+ */
 export function hasF1RaceSeat(driverID) {
+  const positions = juniorAllowsF1Reserves() ? "AND PosInTeam IN (1, 2)" : "";
   return Boolean(queryDB(`
     SELECT 1 FROM Staff_Contracts
-    WHERE StaffID = ? AND ContractType = 0 AND (TeamID BETWEEN 1 AND 10 OR TeamID = 32) AND PosInTeam IN (1, 2)`,
+    WHERE StaffID = ? AND ContractType = 0 AND (TeamID BETWEEN 1 AND 10 OR TeamID = 32) ${positions}`,
     [driverID], "singleValue"));
 }
 
@@ -310,7 +322,12 @@ export function assignJuniorSeat(driverID, teamID, posInTeam, yearIteration = "2
     return { ok: false, error: "That seat doesn't exist" };
   }
   if (hasF1RaceSeat(driverID)) {
-    return { ok: false, error: "Drivers with an F1 race seat can't race in F2 or F3" };
+    return {
+      ok: false,
+      error: juniorAllowsF1Reserves()
+        ? "Drivers with an F1 race seat can't race in F2 or F3"
+        : "In this game a driver with an F1 contract can't race in F2 or F3",
+    };
   }
   const from = fetchJuniorSeat(driverID);
   if (from && from.teamID === Number(teamID) && from.posInTeam === Number(posInTeam)) {
@@ -365,8 +382,9 @@ export function fetchJuniorGrid(formula) {
       AND bas.FirstName NOT LIKE '%Placeholder%'
       AND NOT EXISTS (
         SELECT 1 FROM Staff_Contracts c WHERE c.StaffID = dri.StaffID AND c.ContractType = 0
-          AND ((c.TeamID BETWEEN 1 AND 10 OR c.TeamID = 32) AND c.PosInTeam IN (1, 2)
-            OR c.TeamID BETWEEN ? AND ?))`, [series.first, series.last], "allRows") || [];
+          AND ((c.TeamID BETWEEN 1 AND 10 OR c.TeamID = 32) AND (c.PosInTeam IN (1, 2) OR ?)
+            OR c.TeamID BETWEEN ? AND ?))`,
+    [juniorAllowsF1Reserves() ? 0 : 1, series.first, series.last], "allRows") || [];
   // Drivers racing in the other junior series first, then F1 reserves/affiliates, then free agents
   const rank = d => d.juniorTeamID ? 0 : d.f1TeamID ? 1 : 2;
   const pool = poolRows
