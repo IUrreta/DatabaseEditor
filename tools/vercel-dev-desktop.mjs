@@ -5,7 +5,9 @@ import { spawn } from "node:child_process";
 
 const port = process.env.VERCEL_DEV_PORT || "8000";
 const child = spawn("vercel", ["dev", "--listen", port], {
-    stdio: "inherit",
+    // Keep vercel's stdin open: Tauri starts this script without one, and vercel dev stops
+    // when its input closes.
+    stdio: ["pipe", "inherit", "inherit"],
     shell: true, // vercel is a .cmd shim on Windows
     env: { ...process.env, DBEDITOR_TARGET: "desktop" }, // read by dev-server.js
 });
