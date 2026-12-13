@@ -889,7 +889,12 @@ export async function updateFront(data) {
     }
     if (data.unlocksDownload !== undefined) {
         downloadSaveButton.classList.remove("hidden")
-        markSaveDirty();
+        // Only edits the user made count as unsaved changes. Work the editor does by itself
+        // (generating news, automatic fixes) and errors don't, so reloading the save when
+        // the game writes it never asks about changes the user didn't make.
+        if (!data.autoChange && responseTyppe !== "Error") {
+            markSaveDirty();
+        }
     }
 }
 

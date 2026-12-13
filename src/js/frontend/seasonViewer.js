@@ -40,6 +40,7 @@ let sessionResultsActiveGpAnchor = null;
 let sessionResultsActiveGpMeta = null;
 let sessionResultsLastFetched = null;
 let sessionResultsEditMode = false;
+let sessionResultsEditDotdId = null; // Driver of the Day picked while editing a race
 let sessionResultsDraggedRow = null;
 let sessionResultsDragRaf = 0;
 let sessionResultsDragY = 0;
@@ -3693,7 +3694,25 @@ export function onSessionResultsFetched(data) {
         surnameSpan.textContent = String(surnameSpan.textContent || "").toUpperCase();
         driverDiv.appendChild(nameSpan);
         driverDiv.appendChild(surnameSpan);
-        if (isMainRaceSession && dotdDriverId > 0 && Number(row?.driverId) === dotdDriverId) {
+        if (isEditRace && isMainRaceSession) {
+            // While editing, every driver gets a DotD chip; the selected one is the Driver of the Day
+            const rowDriverId = Number(row?.driverId);
+            const dotdChip = document.createElement("span");
+            dotdChip.className = "session-results-dotd session-results-dotd-choice";
+            dotdChip.textContent = "DotD";
+            dotdChip.title = "Set as Driver of the Day";
+            dotdChip.dataset.driverid = String(rowDriverId);
+            dotdChip.classList.toggle("selected", rowDriverId === Number(sessionResultsEditDotdId));
+            dotdChip.addEventListener("click", (e) => {
+                e.stopPropagation();
+                sessionResultsEditDotdId = rowDriverId;
+                document.querySelectorAll(".session-results-dotd-choice").forEach((chip) => {
+                    chip.classList.toggle("selected", Number(chip.dataset.driverid) === rowDriverId);
+                });
+            });
+            driverDiv.appendChild(dotdChip);
+        }
+        else if (isMainRaceSession && dotdDriverId > 0 && Number(row?.driverId) === dotdDriverId) {
             const dotdSpan = document.createElement("span");
             dotdSpan.className = "session-results-dotd";
             dotdSpan.textContent = "DotD";
@@ -4098,7 +4117,12 @@ async function saveSessionResultsRaceEdits() {
 
     try {
         const isSprint = sessionKeyLower === "sprintrace";
-        const resp = await new Command("editRaceResults", { raceId, edits, isSprint, sessionKey: sessionKeyLower }).promiseExecute();
+        const payload = { raceId, edits, isSprint, sessionKey: sessionKeyLower };
+        const originalDotd = Number(meta?.dotdDriverId);
+        if (sessionKeyLower === "race" && Number(sessionResultsEditDotdId) > 0 && Number(sessionResultsEditDotdId) !== originalDotd) {
+            payload.dotdDriverId = Number(sessionResultsEditDotdId);
+        }
+        const resp = await new Command("editRaceResults", payload).promiseExecute();
         await updateFront(resp);
         sessionResultsEditMode = false;
         manageSaveButton(false);
@@ -4216,6 +4240,9 @@ function setupSessionResultsEditToggle() {
         sessionResultsEditMode = !sessionResultsEditMode;
         if (!sessionResultsEditMode) {
             manageSaveButton(false);
+        } else {
+            const currentDotd = Number(meta?.dotdDriverId);
+            sessionResultsEditDotdId = currentDotd > 0 ? currentDotd : null;
         }
         onSessionResultsFetched(sessionResultsLastFetched);
     });
