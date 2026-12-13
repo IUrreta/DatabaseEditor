@@ -704,6 +704,36 @@ body.game-22 .lower-race .form-check {
   border-left: 2px solid var(--separator);
 }
 
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 4px;
+  background-color: var(--background);
+  z-index: 3;
+  color: var(--positive-general);
+  cursor: default;
+  white-space: nowrap;
+  transition: color 0.2s;
+}
+
+.connection-status.offline {
+  color: var(--negative-general);
+}
+
+.connection-status.checking {
+  color: var(--dark-text);
+}
+
+.connection-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background-color: color-mix(in srgb, currentColor 35%, transparent);
+  flex-shrink: 0;
+}
+
 .footer-notification {
   transition: transform 0.22s ease-out, color 0.22s ease-out;
   padding-right: 5px;
