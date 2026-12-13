@@ -66,7 +66,8 @@ body.og-theme .footer {
   bottom: 0;
   left: 0;
   width: 100%;
-  background-color: transparent;
+  /* Opaque, so a page that scrolls (short windows) never shows its content through the footer */
+  background-color: var(--background);
   color: var(--dark-text);
   text-align: center;
   padding: 5px 0;
@@ -3319,6 +3320,17 @@ body.mclaren-theme .background {
 
 #season_viewer.script-view{
   height: 91vh;
+}
+
+/* A view starts 56px from the top (navbar) and must end where the footer (34px) starts, so on
+   short windows its last rows can be scrolled into view instead of staying under the footer.
+   On tall windows 90vh is already shorter than this, so nothing changes there. */
+.script-view {
+  max-height: calc(100vh - 56px - 34px);
+}
+
+#season_mods.script-view {
+  max-height: none;
 }
 
 .script-view {
@@ -14287,6 +14299,10 @@ body:has(#modpill.active):has(#mods2025View:not(.d-none)) .version-panel{
   background-color: #0F1D1D;
 }
 
+body:has(#modpill.active):has(#mods2025View:not(.d-none)) .footer {
+  background-color: transparent;
+}
+
 body:has(#modpill.active) .editor-texture {
   display: none;
 }
@@ -18123,12 +18139,14 @@ body:has(#blockDiv:not(.disappear)) .editor-texture {
   opacity: 1;
 }
 
+/* Always moving (landing and editor alike). It only animates transform on two layers, which
+   the GPU composites without repainting or relayout, so it costs next to nothing. */
 @media (prefers-reduced-motion: no-preference) {
-  body:has(#blockDiv:not(.disappear)) .texture-lines::before {
+  .texture-lines::before {
     animation: texture-slide 24s linear infinite;
   }
 
-  body:has(#blockDiv:not(.disappear)) .texture-lines::after {
+  .texture-lines::after {
     animation: texture-slide 11s linear infinite;
   }
 }
