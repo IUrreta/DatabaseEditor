@@ -25,6 +25,7 @@ let saves = [];            // [{ path, name, folder, size, modified }]
 let gameRunning = false;
 let pendingReload = false; // the game changed the open save while there were unsaved edits
 let reloading = false;
+let openingSave = false;
 let badge = null;
 
 export async function initDesktop() {
@@ -34,6 +35,8 @@ export async function initDesktop() {
     registerSaveExporter(writeSaveInPlace);
     document.addEventListener("dbeditor:patreon-login", returnToEditor);
     createBadge();
+    document.getElementById("saveFileButton")?.addEventListener("click", selectSaveFile);
+    getCurrentWindow().onDragDropEvent(handleSaveDrop).catch(console.error);
 
     await refreshFolders();
     await refreshSaves();
@@ -66,7 +69,7 @@ async function returnToEditor() {
 function adaptLandingTexts() {
     document.querySelector(".hero-platform").textContent = "Desktop";
     const downloadIcon = document.getElementById("downloadSave") || document.querySelector(".download-save-button");
-    if (downloadIcon) downloadIcon.title = "Save changes to the game folder";
+    if (downloadIcon) downloadIcon.title = "Save changes to the original file";
 }
 
 function interceptExternalLinks() {
@@ -223,19 +226,48 @@ async function readSaveFile(save) {
     return new File([bytes], save.name, { lastModified: save.modified });
 }
 
-async function openSave(save) {
+async function selectSaveFile() {
+  try {
+    const path = await openDialog({
+      multiple: false,
+      filters: [{ name: "F1 Manager save", extensions: ["sav"] }]
+    });
+    if (path) openSave({ path });
+  } catch (error) {
+    new_update_notifications(`Could not select a save: ${error}`, "error");
+  }
+}
+
+function handleSaveDrop({ payload }) {
+  if (payload.type === "over") return;
+  const landing = document.getElementById("blockDiv");
+  const canOpen = !openingSave && !landing.classList.contains("disappear")
+    && !document.getElementById("statusIcon").classList.contains("bi-lock");
+  document.body.classList.toggle("drag-active", canOpen && payload.type === "enter");
+  if (!canOpen || payload.type !== "drop") return;
+
+  const [path] = payload.paths;
+  if (!path) return;
+  openSave({ path });
+}
+
+async function openSave({ path, name = path.split(/[\\/]/).pop(), modified = Date.now() }) {
+    if (openingSave) return;
+    openingSave = true;
     try {
-        const file = await readSaveFile(save);
-        await processSaveFile(file, { path: save.path });
+        const file = await readSaveFile({ path, name, modified });
+        await processSaveFile(file, { path });
     } catch (e) {
         console.error("[Desktop] Could not open save:", e);
-        new_update_notifications(`Could not open ${save.name}: ${e}`, "error");
+        new_update_notifications(`Could not open ${name}: ${e}`, "error");
+    } finally {
+        openingSave = false;
     }
 }
 
 /** Registered as the save exporter: writes the edited save over the file it came from. */
 async function writeSaveInPlace(bytes, filename, source) {
-    if (!source || !source.path) return false; // uploaded by drag & drop: download as usual
+    if (!source?.path) return false;
 
     if (await isGameRunning()) {
         const proceed = await ask(

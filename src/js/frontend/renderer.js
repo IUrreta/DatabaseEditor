@@ -358,7 +358,7 @@ if (userToolButton) {
     });
 }
 
-if (saveFileButton && saveFileInput) {
+if (!isDesktop && saveFileButton && saveFileInput) {
     saveFileInput.addEventListener('change', async (event) => {
         const file = event.target.files[0];
         if (file) {

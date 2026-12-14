@@ -3759,14 +3759,7 @@ export function onSessionResultsFetched(data) {
             dragDiv.classList.add("hidden");
         } else {
             dragDiv.classList.add("session-results-drag-handle");
-            dragDiv.draggable = true;
-            dragDiv.addEventListener("dragstart", (e) => {
-                sessionResultsDraggedRow = sessionResultRow;
-                sessionResultRow.classList.add("dragging");
-                e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData("text/plain", "");
-            });
-            dragDiv.addEventListener("dragend", () => {
+            const finishDrag = () => {
                 sessionResultRow.classList.remove("dragging");
                 sessionResultsDraggedRow = null;
                 if (sessionResultsDragRaf) {
@@ -3778,6 +3771,22 @@ export function onSessionResultsFetched(data) {
                     reindexRaceEditPositions(container);
                     updateRaceEditPoints();
                 }
+            };
+            // Tauri handles native drops on Windows. Capture on the stable parent as rows move.
+            dragDiv.draggable = !IS_DESKTOP;
+            dragDiv.addEventListener(IS_DESKTOP ? "pointerdown" : "dragstart", (e) => {
+              if (IS_DESKTOP) {
+                if (e.button !== 0 || sessionResultsDraggedRow) return;
+                e.preventDefault();
+                rowsContainer.setPointerCapture(e.pointerId);
+                rowsContainer.addEventListener("lostpointercapture", finishDrag, { once: true });
+              } else {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("text/plain", "");
+                dragDiv.addEventListener("dragend", finishDrag, { once: true });
+              }
+              sessionResultsDraggedRow = sessionResultRow;
+              sessionResultRow.classList.add("dragging");
             });
         }
         sessionResultRow.appendChild(dragDiv);
@@ -4057,7 +4066,7 @@ export function onSessionResultsFetched(data) {
     const rowsContainer = document.querySelector(".session-results-table .session-results-rows");
     if (rowsContainer && !rowsContainer.dataset.sessionResultsDnDInit) {
         rowsContainer.dataset.sessionResultsDnDInit = "1";
-        rowsContainer.addEventListener("dragover", (e) => {
+        rowsContainer.addEventListener(IS_DESKTOP ? "pointermove" : "dragover", (e) => {
             if (!sessionResultsEditMode) return;
             if (!sessionResultsDraggedRow) return;
             e.preventDefault();

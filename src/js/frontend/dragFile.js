@@ -52,10 +52,12 @@ export const handleDrop = async (event) => {
     }
 };
 
-dropDiv.addEventListener("dragenter", handleDragEnter);
-dropDiv.addEventListener("dragover", handleDragOver);
-dropDiv.addEventListener("dragleave", handleDragLeave);
-dropDiv.addEventListener("drop", handleDrop);
+if (!IS_DESKTOP) {
+  dropDiv.addEventListener("dragenter", handleDragEnter);
+  dropDiv.addEventListener("dragover", handleDragOver);
+  dropDiv.addEventListener("dragleave", handleDragLeave);
+  dropDiv.addEventListener("drop", handleDrop);
+}
 
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -119,7 +121,7 @@ export async function processSaveFile(file, source = null) {
             "error"
         );
         return;
-    } else if (file.name.split('.').pop() === "sav") {
+    } else if (file.name.split('.').pop().toLowerCase() === "sav") {
 
         const footerNotification = document.querySelector('.footer-notification');
         if (footerNotification && footerNotification.classList.contains('error')) {
